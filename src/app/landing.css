@@ -527,3 +527,19 @@
  .ua-service-card:hover{transform:none}
 }
 @media(prefers-reduced-motion:reduce){.ua-service-card,.ua-service-card-image img{transition:none}}
+
+/* Keep the primary navigation visible while the editorial top strip scrolls away. */
+.ua-header{
+  position:sticky;
+  top:0;
+  z-index:100;
+  box-shadow:0 5px 20px rgba(16,34,50,.055);
+}
+/* Prevent section headings and service cards from hiding behind the sticky header. */
+.ua-site section[id],
+.ua-site article[id]{scroll-margin-top:112px}
+@media(max-width:700px){
+  .ua-header{box-shadow:0 4px 14px rgba(16,34,50,.05)}
+  .ua-site section[id],
+  .ua-site article[id]{scroll-margin-top:92px}
+}
