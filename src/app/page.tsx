@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Script from "next/script";
 import { MarketingInquiry } from "@/components/marketing-inquiry";
 import { StructuredData } from "@/components/structured-data";
 import "./landing.css";
@@ -79,6 +80,47 @@ export default function Home() {
   return (
     <main id="top" className="ua-site">
       <StructuredData />
+      <Script id="ua-scroll-reveal" strategy="afterInteractive">{`
+(() => {
+  const site = document.querySelector(".ua-site");
+  if (!site || !("IntersectionObserver" in window) || !Element.prototype.animate) return;
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (motion.matches) return;
+  const targets = site.querySelectorAll([
+    ".ua-hero-copy h1", ".ua-about-copy", ".ua-section-heading",
+    ".ua-feature-image", ".ua-feature-copy", ".ua-more-services-heading",
+    ".ua-service-card", ".ua-guide-heading", ".ua-guide-grid > article",
+    ".ua-quote-inner blockquote", ".ua-approach-copy", ".ua-steps > li",
+    ".ua-coverage-photo", ".ua-coverage-content", ".ua-faq > div:first-child",
+    ".ua-contact-intro"
+  ].join(","));
+  const active = new Set();
+  const observer = new IntersectionObserver((entries) => {
+    let index = 0;
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      observer.unobserve(entry.target);
+      if (motion.matches || entry.target.contains(document.activeElement)) continue;
+      const mobile = window.innerWidth <= 700;
+      const animation = entry.target.animate(
+        [{ opacity: 0.72, translate: mobile ? "0 8px" : "0 14px" },
+         { opacity: 1, translate: "0 0" }],
+        { duration: mobile ? 360 : 520, easing: "cubic-bezier(.2,.65,.3,1)",
+          delay: mobile ? 0 : Math.min(index++ * 35, 105) }
+      );
+      active.add(animation);
+      animation.finished.then(() => active.delete(animation), () => active.delete(animation));
+    }
+  }, { threshold: 0.08, rootMargin: "0px 0px -12px 0px" });
+  for (const target of targets) observer.observe(target);
+  motion.addEventListener("change", () => {
+    if (!motion.matches) return;
+    observer.disconnect();
+    active.forEach((animation) => animation.cancel());
+    active.clear();
+  }, { once: true });
+})();
+`}</Script>
       <div className="ua-topline">
         <span>UNIQUE ADS <span className="ua-topline-slash">/</span> OUT-OF-HOME BRANDING</span>
         <span>TELANGANA · ANDHRA PRADESH · KARNATAKA</span>
