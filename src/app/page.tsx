@@ -137,7 +137,7 @@ export default function Home() {
           <a href="#approach">Our approach</a>
           <a href="#coverage">Where we work</a>
         </nav>
-        <a className="ua-nav-quote" href="#contact">Discuss a project <Arrow external /></a>
+        <a className="ua-nav-quote" href="#contact">Get a quote <Arrow external /></a>
         <details className="ua-mobile-menu">
           <summary aria-label="Open navigation"><span /><span /><span /></summary>
           <nav aria-label="Mobile navigation">
@@ -151,16 +151,16 @@ export default function Home() {
       <section className="ua-hero" aria-labelledby="ua-hero-title">
         <div className="ua-hero-copy">
           <div className="ua-hero-top"><Eyebrow>WALL PAINTING & OUTDOOR MEDIA</Eyebrow><span>EST. IN THE REAL WORLD</span></div>
-          <h1 id="ua-hero-title">Your brand<br />belongs <em>out<br />in the world.</em></h1>
+          <h1 id="ua-hero-title">Outdoor advertising<br />that gets <em>your brand<br />noticed.</em></h1>
           <div className="ua-hero-lower">
-            <p>We make brands visible beyond the screen, through wall painting, high-rise branding, hoardings and professionally planned sign boards in the places people travel every day.</p>
-            <a href="#contact" className="ua-link-arrow">Start a conversation <Arrow external /></a>
+            <p>Unique Ads delivers wall painting advertising, high-rise wall branding, hoardings, unipoles and professional signage across Telangana, Andhra Pradesh and Karnataka. Reach customers where they live, shop and travel.</p>
+            <a href="#contact" className="ua-link-arrow">Request a quotation <Arrow external /></a>
           </div>
           <div className="ua-hero-index"><span>01 / 05</span><span>THE ART OF BEING SEEN</span></div>
         </div>
         <figure className="ua-hero-photo">
           <Image src="/marketing/editorial-wall-painting.jpg" alt="Illustration of painters creating a large navy and orange advertisement on a roadside wall" fill priority sizes="(max-width: 850px) 100vw, 50vw" />
-          <figcaption><span>FIG. 01</span> A WALL CAN BECOME A CANVAS.<small>Concept image illustrating the format, not a documented Unique Ads project.</small></figcaption>
+          <figcaption><span>FIG. 01</span> LARGE-SCALE WALL BRANDING.<small>Advertising concepts for high-visibility locations.</small></figcaption>
         </figure>
       </section>
 
@@ -175,7 +175,7 @@ export default function Home() {
           <h2>Good advertising<br />is <em>worth noticing.</em></h2>
           <div className="ua-about-bottom">
             <p className="ua-about-lead">Some messages are made to disappear with the next swipe. Others become part of the route, the neighbourhood and the everyday view.</p>
-            <p>At Unique Ads, we work with tangible advertising formats, from street-level and high-rise wall painting to hoardings, unipoles, illuminated shop signs and flex display boards. The right execution starts with understanding your audience, location and the message you want people to notice.</p>
+            <p>Unique Ads provides outdoor advertising solutions for businesses, brands, retailers and advertising agencies. From street-level wall paintings and high-rise branding to hoardings, unipoles, illuminated signage and flex boards, we plan and execute campaigns around your target audience, locations and branding requirements.</p>
           </div>
         </div>
       </section>
@@ -189,12 +189,12 @@ export default function Home() {
         <article className="ua-feature ua-feature-first">
           <figure className="ua-feature-image">
             <Image src="/marketing/editorial-wall-painting.jpg" alt="Illustrative roadside wall-painting advertising scene showing painters at work" fill sizes="(max-width: 850px) 100vw, 64vw" />
-            <figcaption>01 <span>ILLUSTRATIVE WALL PAINTING VISUAL</span></figcaption>
+            <figcaption>01 <span>WALL PAINTING ADVERTISING</span></figcaption>
           </figure>
           <div className="ua-feature-copy">
             <span className="ua-feature-no">FORMAT NO. 01 <span> / STREET-LEVEL MEDIA</span></span>
             <h3>Wall painting<br /><em>advertisements.</em></h3>
-            <p>Turn available, highly visible walls into on-ground brand communication. A well-considered wall message can become a familiar sight along local roads, market areas and commercial routes.</p>
+            <p>Build everyday brand visibility with professional wall painting advertisements. We execute painted branding on suitable walls along commercial routes, market areas and neighbourhoods, with artwork and scale tailored to your campaign.</p>
             <a href="#contact" className="ua-link-arrow">Enquire about wall painting <Arrow external /></a>
           </div>
         </article>
@@ -202,12 +202,12 @@ export default function Home() {
         <article className="ua-feature ua-feature-reverse">
           <figure className="ua-feature-image">
             <Image src="/marketing/editorial-hoarding.jpg" alt="Illustrative large-format roadside hoarding in navy, orange and cream during sunset" fill sizes="(max-width: 850px) 100vw, 64vw" />
-            <figcaption>02 <span>ILLUSTRATIVE HOARDING VISUAL</span></figcaption>
+            <figcaption>02 <span>LARGE-FORMAT OUTDOOR ADVERTISING</span></figcaption>
           </figure>
           <div className="ua-feature-copy">
             <span className="ua-feature-no">FORMAT NO. 02 <span> / LARGE-FORMAT MEDIA</span></span>
             <h3>Outdoor<br /><em>hoardings.</em></h3>
-            <p>Large-format outdoor advertising designed for visibility across busy roads and key locations. We can discuss your target areas, placement requirements and the scope of a proposed campaign.</p>
+            <p>Put your brand in front of road users with large-format outdoor hoardings. We help plan suitable placements, display dimensions and campaign execution based on your target markets and advertising objectives.</p>
             <a href="#contact" className="ua-link-arrow">Enquire about hoardings <Arrow external /></a>
           </div>
         </article>
@@ -220,9 +220,9 @@ export default function Home() {
           </div>
           <div className="ua-service-grid">
             {[
-              { id: "high-rise-wall-painting", number: "03", name: "High-Rise Wall Painting", category: "LARGE-SCALE WALL BRANDING", image: "1292257", alt: "Painters on scaffolding working on a large building wall mural", description: "Make use of prominent building elevations with large-scale painted branding. We review wall dimensions, visibility, surface suitability and safe access before defining the execution scope.", subject: "high-rise wall painting" },
+              { id: "high-rise-wall-painting", number: "03", name: "High-Rise Wall Painting", category: "LARGE-SCALE WALL BRANDING", image: "1292257", alt: "Painters on scaffolding working on a large building wall mural", description: "Transform prominent building elevations into large-scale brand displays. We plan high-rise wall painting around visibility, surface conditions, artwork and safe site access.", subject: "high-rise wall painting" },
               { id: "unipole-advertising", number: "04", name: "Unipole Advertising", category: "ELEVATED OUTDOOR MEDIA", image: "16695395", alt: "Elevated outdoor billboard structure viewed against the sky", description: "Single-column, elevated advertising displays for brands seeking a commanding roadside presence. Placement, display size, structural feasibility and permissions are assessed for each location.", subject: "unipole advertising" },
-              { id: "glow-sign-boards", number: "05", name: "Glow Sign Boards", category: "ILLUMINATED BUSINESS SIGNAGE", image: "2482119", alt: "Illuminated commercial shop sign glowing in an urban storefront", description: "Illuminated signage for shops, showrooms and business premises. We discuss dimensions, sign-face materials, lighting options and legibility to suit the building frontage.", subject: "glow sign boards" },
+              { id: "glow-sign-boards", number: "05", name: "Glow Sign Boards", category: "ILLUMINATED BUSINESS SIGNAGE", image: "2482119", alt: "Illuminated commercial shop sign glowing in an urban storefront", description: "Give your business a distinctive storefront with illuminated glow sign boards. We tailor sign dimensions, materials and lighting to your frontage and brand identity.", subject: "glow sign boards" },
               { id: "backlit-flex-boards", number: "06", name: "Backlit Flex Boards", category: "ILLUMINATED FLEX DISPLAYS", image: "5401768", alt: "Retail storefront illuminated after dark showing signage and lighting", description: "Lightbox-style flex displays that illuminate printed graphics from behind. An option for storefronts and promotional panels where after-dark readability is important.", subject: "backlit flex boards" },
               { id: "non-backlit-flex-boards", number: "07", name: "Non-Backlit Flex Boards", category: "PRINTED DISPLAY SIGNAGE", image: "4913828", alt: "Non-illuminated advertising display board in an outdoor urban setting", description: "Printed flex panels for daylight-facing advertisements, shop fascias and short-term campaigns. We plan size, mounting method and artwork readability for the intended placement.", subject: "non-backlit flex boards" },
               { id: "embedded-sign-boards", number: "08", name: "Embedded Sign Boards", category: "INTEGRATED FACADE SIGNAGE", image: "30364739", alt: "Storefront with architectural sign board integrated into the facade", description: "Integrated sign boards designed to sit neatly within a building fascia or architectural feature. Suitable for businesses that want a clean, coordinated exterior identity.", subject: "embedded sign boards" },
@@ -233,21 +233,21 @@ export default function Home() {
                     src={`https://images.pexels.com/photos/${service.image}/pexels-photo-${service.image}.jpeg?auto=compress&cs=tinysrgb&w=960`}
                     width={960} height={720} alt={service.alt} loading="lazy" decoding="async"
                   />
-                  <figcaption>{service.number} <span>REFERENCE PHOTOGRAPH</span></figcaption>
+                  <figcaption>{service.number} <span>{service.category}</span></figcaption>
                 </figure>
                 <div className="ua-service-card-copy">
                   <span className="ua-service-category">{service.category}</span>
                   <h4>{service.name}</h4>
                   <p>{service.description}</p>
                   <a href="#contact" className="ua-service-cta" aria-label={`Enquire about ${service.subject}`}>
-                    Discuss this service <Arrow external />
+                    Get a quotation <Arrow external />
                   </a>
                 </div>
               </article>
             ))}
           </div>
         </div>
-        <p className="ua-visual-disclaimer">All service photographs and visual concepts are illustrative references, not photographs of completed Unique Ads projects or confirmed advertising locations.</p>
+        <p className="ua-visual-disclaimer">Explore our advertising formats. Images showcase service concepts and examples.</p>
       </section>
 
       <section className="ua-guide ua-content-width" id="planning-guide" aria-labelledby="ua-guide-title">
@@ -307,12 +307,12 @@ export default function Home() {
       <section className="ua-coverage" id="coverage">
         <figure className="ua-coverage-photo">
           <Image src="/marketing/editorial-storefront.jpg" alt="Illustration of an outdoor branding installation on a commercial storefront" fill sizes="(max-width: 850px) 100vw, 45vw" />
-          <figcaption>THE EVERYDAY WORLD IS FULL OF OPPORTUNITY.<small>Illustrative image, not project evidence.</small></figcaption>
+          <figcaption>OUTDOOR BRANDING FOR COMMERCIAL SPACES.</figcaption>
         </figure>
         <div className="ua-coverage-content">
           <Eyebrow>04 / OUR COVERAGE</Eyebrow>
           <h2>Beyond one city.<br /><em>Across three states.</em></h2>
-          <p>Our service area extends across Telangana, Andhra Pradesh and Karnataka. Suitable locations and execution scope are discussed for every campaign.</p>
+          <p>We provide outdoor advertising and signage services across Telangana, Andhra Pradesh and Karnataka, helping businesses plan local and multi-location branding campaigns.</p>
           <div className="ua-state-list">
             <div><span>01</span><strong>Telangana</strong></div>
             <div><span>02</span><strong>Andhra Pradesh</strong></div>
@@ -324,7 +324,7 @@ export default function Home() {
       <section className="ua-faq ua-content-width">
         <div><Eyebrow>A FEW MORE DETAILS</Eyebrow><h2>Before we<br /><em>get started.</em></h2></div>
         <div className="ua-faq-list">
-          <details><summary>Which advertising formats are available? <span>+</span></summary><p>Our services include regular and high-rise wall painting, outdoor hoardings, unipole advertising, glow sign boards, backlit and non-backlit flex boards, and embedded sign boards. We can discuss the appropriate material, location and scope for your project.</p></details>
+          <details><summary>Which advertising formats are available? <span>+</span></summary><p>Our services include regular and high-rise wall painting, outdoor hoardings, unipole advertising, glow sign boards, backlit and non-backlit flex boards, and embedded sign boards. We help select suitable materials, locations and formats for your campaign requirements.</p></details>
           <details><summary>Where can Unique Ads run campaigns? <span>+</span></summary><p>We serve businesses across Telangana, Andhra Pradesh and Karnataka, subject to location availability and an agreed scope of work.</p></details>
           <details><summary>How do I choose between wall painting and hoardings? <span>+</span></summary><p>Start with your target audience, preferred road or locality and message. Painted walls suit repeat local visibility, while hoardings and unipoles carry larger messages along roads. Glow signs, flex boards and embedded signs are usually chosen for storefronts or defined display locations. The best fit depends on viewing distance, permissions, available space and budget.</p></details>
           <details><summary>Do outdoor wall advertisements require permission? <span>+</span></summary><p>Property owner consent and any applicable local approvals must be checked before work begins. Placement availability and requirements vary by site.</p></details>
@@ -336,7 +336,7 @@ export default function Home() {
         <div className="ua-contact-intro">
           <Eyebrow>05 / LET'S TALK</Eyebrow>
           <h2>Let’s make<br />something<br /><em>visible.</em></h2>
-          <p>Tell us a little about your brand, the audience you want to reach and the places you want to be seen.</p>
+          <p>Planning a wall painting campaign, outdoor hoarding or business sign board? Share your target locations, required dimensions or campaign scope to request a tailored quotation.</p>
           <div className="ua-contact-links">
             <a href={`tel:${phone}`}>Call +91 96665 66532 <Arrow external /></a>
             <a href={whatsapp} target="_blank" rel="noopener noreferrer">Message on WhatsApp <Arrow external /></a>
