@@ -1,8 +1,10 @@
 "use server";
 
+import { submitForm, ValidationError } from "@/lib/submit-form";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { randomUUID } from "node:crypto";
+import { lineAmount } from "@/lib/pricing";
 import { sql } from "@/lib/db";
 import { ACCESS, requireRoles } from "@/lib/auth/permissions";
 
@@ -18,6 +20,14 @@ function nonNegativeNumber(value: FormDataEntryValue | null) {
   return Number.isFinite(parsed) && parsed >= 0
     ? Math.round(parsed * 100) / 100
     : null;
+}
+
+function coordinate(value: FormDataEntryValue | null, limit: number) {
+  const text = clean(value);
+  if (!text) return null;
+  const n = Number(text);
+  if (!Number.isFinite(n) || Math.abs(n) > limit) throw new ValidationError("Check site latitude and longitude.");
+  return n;
 }
 
 function nonNegativeInteger(value: FormDataEntryValue | null) {
@@ -54,21 +64,28 @@ async function logOrderActivity(
 }
 
 export async function updateOrder(formData: FormData) {
+  return submitForm(() => updateOrderImpl(formData));
+}
+
+async function updateOrderImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
   const orderId = clean(formData.get("order_id"));
   const campaignName = clean(formData.get("campaign_name"));
 
   if (!orderId || !campaignName) {
-    throw new Error("Order ID and campaign name are required.");
+    throw new ValidationError("Order ID and campaign name are required.");
   }
 
+  const start = clean(formData.get("start_date"));
+  const due = clean(formData.get("due_date"));
+  if (start && due && start > due) throw new ValidationError("Due date cannot precede start date.");
   await sql`
     UPDATE orders
     SET
       campaign_name = ${campaignName},
       advertising_type = ${clean(formData.get("advertising_type"))},
-      start_date = ${clean(formData.get("start_date"))},
-      due_date = ${clean(formData.get("due_date"))},
+      start_date = ${start},
+      due_date = ${due},
       assigned_supervisor = ${clean(formData.get("assigned_supervisor"))},
       work_instructions = ${clean(formData.get("work_instructions"))},
       updated_at = now()
@@ -88,6 +105,10 @@ export async function updateOrder(formData: FormData) {
 }
 
 export async function updateOrderStatus(formData: FormData) {
+  return submitForm(() => updateOrderStatusImpl(formData));
+}
+
+async function updateOrderStatusImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
   const orderId = clean(formData.get("order_id"));
   const status = clean(formData.get("status"));
@@ -108,17 +129,22 @@ export async function updateOrderStatus(formData: FormData) {
   ];
 
   if (!orderId || !status || !allowed.includes(status)) {
-    throw new Error("Invalid order status.");
+    throw new ValidationError("Invalid order status.");
   }
 
   if (["completed", "invoiced", "closed"].includes(status)) {
     const counts = await sql`
-      SELECT count(*) FILTER (WHERE status <> 'cancelled')::int AS total,
+      SELECT (SELECT contract_area_sqft FROM orders WHERE id = ${orderId}::uuid) AS contracted,
+        sum(area_sqft) FILTER (WHERE status <> 'cancelled') AS allocated,
+        count(*) FILTER (WHERE status <> 'cancelled')::int AS total,
         count(*) FILTER (WHERE status = 'completed' AND verified_at IS NOT NULL)::int AS verified
       FROM order_locations WHERE order_id = ${orderId}::uuid
     `;
+    if (Number(counts[0]?.contracted) > Number(counts[0]?.allocated)) {
+      throw new ValidationError("Allocate the full contracted area before closing this work order.");
+    }
     if (!Number(counts[0]?.total) || Number(counts[0]?.verified) !== Number(counts[0]?.total)) {
-      throw new Error("All active sites must have approved GPS completion evidence before closing this work order.");
+      throw new ValidationError("All active sites must have approved GPS completion evidence before closing this work order.");
     }
   }
 
@@ -137,7 +163,7 @@ export async function updateOrderStatus(formData: FormData) {
     WHERE id = ${orderId}::uuid
     RETURNING id
   `;
-  if (!updated.length) throw new Error("Work order not found.");
+  if (!updated.length) throw new ValidationError("Work order not found.");
 
   await logOrderActivity(
     currentUser.id,
@@ -154,16 +180,20 @@ export async function updateOrderStatus(formData: FormData) {
 }
 
 export async function addOrderLocation(formData: FormData) {
+  return submitForm(() => addOrderLocationImpl(formData));
+}
+
+async function addOrderLocationImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
   const orderId = clean(formData.get("order_id"));
   const locationName = clean(formData.get("location_name"));
 
   if (!orderId || !locationName) {
-    throw new Error("Work order and location name are required.");
+    throw new ValidationError("Work order and location name are required.");
   }
   const siteSqft = nonNegativeNumber(formData.get("area_sqft"));
   if (siteSqft === null || siteSqft <= 0) {
-    throw new Error("Enter the total allocated area for this site in sq.ft.");
+    throw new ValidationError("Enter the total allocated area for this site in sq.ft.");
   }
   const allocated = await sql`
     SELECT o.contract_area_sqft,
@@ -172,10 +202,10 @@ export async function addOrderLocation(formData: FormData) {
     FROM orders o WHERE o.id=${orderId}::uuid AND o.status <> 'cancelled'
     LIMIT 1
   `;
-  if (!allocated.length) throw new Error("Work order not found or cancelled.");
+  if (!allocated.length) throw new ValidationError("Work order not found or cancelled.");
   const contractSqft = allocated[0].contract_area_sqft === null ? null : Number(allocated[0].contract_area_sqft);
   if (contractSqft !== null && Number(allocated[0].existing_area) + siteSqft > contractSqft + 0.001) {
-    throw new Error("New site square feet exceed the remaining contracted work area.");
+    throw new ValidationError("New site square feet exceed the remaining contracted work area.");
   }
 
   const rows = await sql`
@@ -204,8 +234,8 @@ export async function addOrderLocation(formData: FormData) {
       ${clean(formData.get("city"))},
       ${clean(formData.get("road"))},
       ${clean(formData.get("landmark"))},
-      ${nonNegativeNumber(formData.get("latitude"))},
-      ${nonNegativeNumber(formData.get("longitude"))},
+      ${coordinate(formData.get("latitude"), 90)},
+      ${coordinate(formData.get("longitude"), 180)},
       ${clean(formData.get("wall_size"))},
       ${siteSqft},
       ${nonNegativeInteger(formData.get("quantity")) ?? 1},
@@ -234,6 +264,10 @@ export async function addOrderLocation(formData: FormData) {
 }
 
 export async function updateOrderLocation(formData: FormData) {
+  return submitForm(() => updateOrderLocationImpl(formData));
+}
+
+async function updateOrderLocationImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
   const orderId = clean(formData.get("order_id"));
   const locationId = clean(formData.get("location_id"));
@@ -251,7 +285,7 @@ export async function updateOrderLocation(formData: FormData) {
   ];
 
   if (!orderId || !locationId || !status || !allowed.includes(status)) {
-    throw new Error("Invalid location update.");
+    throw new ValidationError("Invalid location update.");
   }
 
   if (status === "completed") {
@@ -260,10 +294,13 @@ export async function updateOrderLocation(formData: FormData) {
       WHERE order_id = ${orderId}::uuid
         AND order_location_id = ${locationId}::uuid
         AND photo_type = 'completed' AND is_live_capture = true
+        AND capture_source = 'camera_live' AND device_captured_at IS NOT NULL
+        AND uploaded_by IS NOT NULL AND NULLIF(trim(captured_by_username), '') IS NOT NULL
+        AND latitude IS NOT NULL AND longitude IS NOT NULL AND gps_accuracy_m > 0
       LIMIT 1
     `;
     if (evidence.length === 0) {
-      throw new Error("Verified completion requires a live GPS completion photo. Ask the subcontractor to submit proof.");
+      throw new ValidationError("Verified completion requires a live GPS completion photo. Ask the subcontractor to submit proof.");
     }
   }
 
@@ -291,7 +328,7 @@ export async function updateOrderLocation(formData: FormData) {
     RETURNING location_name
   `;
 
-  if (!rows.length) throw new Error("Work location not found on this work order.");
+  if (!rows.length) throw new ValidationError("Work location not found on this work order.");
   const locationName = String(rows[0].location_name);
 
   await logOrderActivity(
@@ -313,26 +350,30 @@ export async function updateOrderLocation(formData: FormData) {
 }
 
 export async function assignWorkerToOrder(formData: FormData) {
+  return submitForm(() => assignWorkerToOrderImpl(formData));
+}
+
+async function assignWorkerToOrderImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
   const orderId = clean(formData.get("order_id"));
   const workerId = clean(formData.get("worker_id"));
   const locationId = clean(formData.get("order_location_id"));
 
   if (!orderId || !workerId) {
-    throw new Error("Order and worker are required.");
+    throw new ValidationError("Order and worker are required.");
   }
 
   // New subcontract allocations are strictly measured and priced in square feet.
   const paymentMode = "per_sqft";
   const rate = nonNegativeNumber(formData.get("agreed_rate"));
-  if (rate === null) throw new Error("Enter the agreed subcontract rate per sq.ft.");
+  if (rate === null) throw new ValidationError("Enter the agreed subcontract rate per sq.ft.");
 
   if (locationId) {
     const validSite = await sql`
       SELECT id FROM order_locations WHERE id = ${locationId}::uuid
         AND order_id = ${orderId}::uuid AND status <> 'cancelled' LIMIT 1
     `;
-    if (!validSite.length) throw new Error("Selected site does not belong to this work order.");
+    if (!validSite.length) throw new ValidationError("Selected site does not belong to this work order.");
   }
 
   const areaRows = await sql`
@@ -348,11 +389,11 @@ export async function assignWorkerToOrder(formData: FormData) {
   `;
   const allocatedSqft = Number(areaRows[0]?.allocated_sqft ?? 0);
   if (!Number.isFinite(allocatedSqft) || allocatedSqft <= 0) {
-    throw new Error("Record the allocated area in sq.ft before assigning this subcontractor.");
+    throw new ValidationError("Record the allocated area in sq.ft before assigning this subcontractor.");
   }
-  const agreedAmount = Math.round(allocatedSqft * rate * 100) / 100;
+  const agreedAmount = lineAmount(allocatedSqft, rate);
   if (!Number.isFinite(agreedAmount) || agreedAmount > 999999999999) {
-    throw new Error("Subcontract amount exceeds the supported range.");
+    throw new ValidationError("Subcontract amount exceeds the supported range.");
   }
 
   const existing = await sql`
@@ -368,7 +409,7 @@ export async function assignWorkerToOrder(formData: FormData) {
   `;
 
   if (existing.length > 0) {
-    throw new Error("This worker is already assigned to the selected order/location.");
+    throw new ValidationError("This worker is already assigned to the selected order/location.");
   }
 
   const workerRows = await sql`
@@ -380,7 +421,7 @@ export async function assignWorkerToOrder(formData: FormData) {
   `;
 
   if (workerRows.length === 0) {
-    throw new Error("Worker not found or inactive.");
+    throw new ValidationError("Worker not found or inactive.");
   }
 
   await sql`
@@ -438,46 +479,58 @@ export async function assignWorkerToOrder(formData: FormData) {
 
 /** Incoming company work order. All pricing is based on agreed square feet. */
 export async function createWorkOrder(formData: FormData) {
+  return submitForm(() => createWorkOrderImpl(formData));
+}
+
+async function createWorkOrderImpl(formData: FormData) {
   const actor = await requireRoles(ACCESS.operations);
   const customerId = clean(formData.get("customer_id"));
   const campaignName = clean(formData.get("campaign_name"));
   const companyWorkOrderNo = clean(formData.get("client_work_order_no"));
   const companyInvoiceNo = clean(formData.get("client_invoice_no"));
   const entityCode = clean(formData.get("entity_code"));
-  const area = Number(clean(formData.get("contract_area_sqft")));
+  const decimal = /^\d+(?:\.\d{1,2})?$/;
+  if (!["contract_area_sqft", "client_rate_per_sqft"].every(key => decimal.test(clean(formData.get(key)) ?? ""))) {
+    throw new ValidationError("Enter area and rate with up to two decimal places.");
+  }
+  const area = Number(formData.get("contract_area_sqft"));
   const rate = Number(clean(formData.get("client_rate_per_sqft")));
   const startDate = clean(formData.get("start_date"));
   const dueDate = clean(formData.get("due_date"));
 
-  if (!customerId || !/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(customerId)) {
-    throw new Error("Select a valid company.");
+  if (!customerId || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(customerId)) {
+    throw new ValidationError("Select a valid company.");
   }
   if (!campaignName || (!companyWorkOrderNo && !companyInvoiceNo)) {
-    throw new Error("Work description and either company work order number or invoice reference are required.");
+    throw new ValidationError("Work description and either company work order number or invoice reference are required.");
   }
   if (entityCode !== "unique_ads" && entityCode !== "unique_advertisers") {
-    throw new Error("Select the receiving business entity.");
+    throw new ValidationError("Select the receiving business entity.");
   }
   if (!Number.isFinite(area) || area <= 0 || !Number.isFinite(rate) || rate < 0) {
-    throw new Error("Area in sq.ft must be positive and agreed rate must be nonnegative.");
+    throw new ValidationError("Area in sq.ft must be positive and agreed rate must be nonnegative.");
   }
-  if (area > 999999999 || rate > 999999999) throw new Error("Area or rate is too large.");
-  const amount = Math.round(area * rate * 100) / 100;
-  if (!Number.isFinite(amount) || amount > 999999999999) throw new Error("Invalid total value.");
+  if (area > 999999999 || rate > 999999999) throw new ValidationError("Area or rate is too large.");
+  const amount = lineAmount(area, rate);
+  if (!Number.isFinite(amount) || amount > 999999999999) throw new ValidationError("Invalid total value.");
   if (startDate && dueDate && dueDate < startDate) {
-    throw new Error("Due date cannot be earlier than start date.");
+    throw new ValidationError("Due date cannot be earlier than start date.");
   }
 
-  const orderNo = `UA-ORD-${new Date().getFullYear()}-${randomUUID().slice(0, 8).toUpperCase()}`;
+  const requestId = clean(formData.get("request_id"));
+  if (!requestId || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requestId)) {
+    throw new ValidationError("Reload the form to start a new work order.");
+  }
+  const orderNo = `UA-ORD-${new Date().getFullYear()}-${requestId.slice(0, 8).toUpperCase()}`;
   const rows = await sql`
     WITH created_order AS (
       INSERT INTO orders (
-        order_no, customer_id, campaign_name, advertising_type, start_date,
+        id, order_no, customer_id, campaign_name, advertising_type, start_date,
         due_date, status, total_order_amount, advance_received,
         work_instructions, created_by, entity_code,
         client_work_order_no, client_invoice_no, contract_area_sqft, client_rate_per_sqft
       )
-      SELECT ${orderNo}, c.id, ${campaignName}, ${clean(formData.get("advertising_type"))},
+      SELECT ${requestId}::uuid, ${orderNo}, c.id, ${campaignName}, ${clean(formData.get("advertising_type"))},
         ${startDate}, ${dueDate}, 'order_received', ${amount}, 0,
         ${clean(formData.get("work_instructions"))}, ${actor.id}::uuid,
         ${entityCode}, ${companyWorkOrderNo}, ${companyInvoiceNo}, ${area}, ${rate}
@@ -495,7 +548,7 @@ export async function createWorkOrder(formData: FormData) {
     SELECT co.id FROM created_order co WHERE EXISTS (SELECT 1 FROM logged)
   `;
 
-  if (!rows.length) throw new Error("Company not found or inactive.");
+  if (!rows.length) throw new ValidationError("Company not found or inactive.");
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   revalidatePath("/admin/finance");

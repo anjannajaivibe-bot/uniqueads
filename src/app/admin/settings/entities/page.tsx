@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { sql } from "@/lib/db";
@@ -19,7 +20,7 @@ export default async function BusinessEntitiesPage() {
     <p style={{marginBottom:16}}>Only the verified details entered here should be used on documents for the corresponding entity. Do not enter another company's GSTIN or bank account.</p>
     <div style={{display:"grid",gap:24}}>
       {entities.map((e:any)=>(
-        <form key={e.code} action={saveEntityProfile} className="form-card">
+        <ActionForm key={e.code} action={saveEntityProfile} className="form-card">
           <input type="hidden" name="code" value={e.code}/>
           <div className="form-section-title"><div><h2>{e.display_name}</h2><p>Separate legal identity, GST and bank account information.</p></div></div>
           <div className="form-grid">
@@ -36,7 +37,7 @@ export default async function BusinessEntitiesPage() {
             <label><span>UPI ID</span><input name="upi_id" defaultValue={e.upi_id||""}/></label>
           </div>
           <div className="form-actions"><button className="button button-primary" type="submit">Save {e.display_name} Details</button></div>
-        </form>
+        </ActionForm>
       ))}
     </div>
   </>;

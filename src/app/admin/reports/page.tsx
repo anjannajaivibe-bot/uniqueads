@@ -24,7 +24,8 @@ function currency(value: unknown) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(Number(value || 0));
 }
 
@@ -40,7 +41,9 @@ function date(value: any) {
 }
 
 function validDate(value?: string) {
-  return Boolean(value && /^\d{4}-\d{2}-\d{2}$/.test(value));
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(value);
 }
 
 export default async function ReportsPage({
@@ -50,10 +53,8 @@ export default async function ReportsPage({
 }) {
   const params = await searchParams;
 
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const defaultFrom = monthStart.toISOString().slice(0, 10);
-  const defaultTo = now.toISOString().slice(0, 10);
+  const defaultTo = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Kolkata"}).format(new Date());
+  const defaultFrom = defaultTo.slice(0, 7) + "-01";
 
   const from = validDate(params.from) ? params.from! : defaultFrom;
   const to = validDate(params.to) ? params.to! : defaultTo;
@@ -387,7 +388,7 @@ export default async function ReportsPage({
           <div className="panel-head">
             <div>
               <h2>Customer Outstanding</h2>
-              <p>Current receivables irrespective of the selected period.</p>
+              <p>Unpaid invoice balances irrespective of the selected period.</p>
             </div>
           </div>
           <div className="finance-scroll-list">

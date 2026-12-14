@@ -4,26 +4,8 @@ import {
   verifyPasswordSessionToken,
 } from "@/lib/auth/password-session";
 
-const PUBLIC_PATHS = [
-  "/login",
-  "/install",
-  "/manifest.webmanifest",
-  "/sw.js",
-  "/pwa-icon",
-  "/api/app-auth/login",
-  "/api/app-auth/logout",
-];
-
 export default async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-
-  if (
-    PUBLIC_PATHS.some(
-      (path) => pathname === path || pathname.startsWith(`${path}/`)
-    )
-  ) {
-    return NextResponse.next();
-  }
 
   // Neon Auth UI is no longer the application login surface.
   if (
@@ -69,7 +51,5 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|unique-ads-logo.png).*)",
-  ],
+  matcher: ["/admin/:path*", "/print/:path*", "/api/admin/:path*", "/api/work-photos/:path*", "/auth/:path*", "/api/auth/:path*"],
 };

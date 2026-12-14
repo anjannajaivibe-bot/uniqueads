@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
       const teamName = String(form.get("team_name") || "").trim() || null;
       const phone = String(form.get("phone") || "").trim() || null;
       const email = String(form.get("email") || "").trim() || null;
-      const workerId = String(form.get("worker_id") || "").trim() || null;
+      const workerId = role === "supervisor" ? String(form.get("worker_id") || "").trim() || null : null;
 
       if (!fullName) {
         return redirectToUsers(request, "error", "Full name is required.");
@@ -70,11 +70,11 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (password.length < 8) {
+      if (password.length < 8 || password.length > 256) {
         return redirectToUsers(
           request,
           "error",
-          "Password must be at least 8 characters."
+          "Password must contain 8 to 256 characters."
         );
       }
 
@@ -140,11 +140,11 @@ export async function POST(request: NextRequest) {
 
     if (action === "reset_password") {
       const password = String(form.get("password") || "");
-      if (password.length < 8) {
+      if (password.length < 8 || password.length > 256) {
         return redirectToUsers(
           request,
           "error",
-          "Password must be at least 8 characters."
+          "Password must contain 8 to 256 characters."
         );
       }
 
@@ -175,9 +175,11 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      const desired = form.get("next_active");
+      if (desired !== "true" && desired !== "false") return redirectToUsers(request, "error", "Select an access status.");
       await sql`
         update public.app_users
-        set is_active = not is_active,
+        set is_active = ${desired === "true"},
             updated_at = now()
         where id = ${userId}
       `;
@@ -205,7 +207,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    console.error("User management error:", error);
     return redirectToUsers(request, "error", "Unable to save user.");
   }
 }

@@ -36,7 +36,8 @@ function storageClient() {
 }
 
 function numberValue(value: FormDataEntryValue | null) {
-  const parsed = Number(String(value ?? ""));
+  if (typeof value !== "string" || !value.trim()) return NaN;
+  const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : NaN;
 }
 

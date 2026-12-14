@@ -1,5 +1,7 @@
 "use server";
 
+import { submitForm, ValidationError } from "@/lib/submit-form";
+
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -42,10 +44,14 @@ async function logCustomerActivity(
 }
 
 export async function createCustomer(formData: FormData) {
+  return submitForm(() => createCustomerImpl(formData));
+}
+
+async function createCustomerImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
 
   const companyName = clean(formData.get("company_name"));
-  if (!companyName) throw new Error("Company / customer name is required.");
+  if (!companyName) throw new ValidationError("Company / customer name is required.");
 
   const code = customerCode();
 
@@ -101,13 +107,17 @@ export async function createCustomer(formData: FormData) {
 }
 
 export async function updateCustomer(formData: FormData) {
+  return submitForm(() => updateCustomerImpl(formData));
+}
+
+async function updateCustomerImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
 
   const customerId = clean(formData.get("customer_id"));
   const companyName = clean(formData.get("company_name"));
 
   if (!customerId || !companyName) {
-    throw new Error("Customer ID and company / customer name are required.");
+    throw new ValidationError("Customer ID and company / customer name are required.");
   }
 
   await sql`
@@ -141,12 +151,16 @@ export async function updateCustomer(formData: FormData) {
 }
 
 export async function toggleCustomerActive(formData: FormData) {
+  return submitForm(() => toggleCustomerActiveImpl(formData));
+}
+
+async function toggleCustomerActiveImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
 
   const customerId = clean(formData.get("customer_id"));
   const nextActive = clean(formData.get("next_active")) === "true";
 
-  if (!customerId) throw new Error("Customer ID is required.");
+  if (!customerId) throw new ValidationError("Customer ID is required.");
 
   const rows = await sql`
     UPDATE customers

@@ -1,3 +1,5 @@
+import { ACCESS, requireRoles } from "@/lib/auth/permissions";
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { sql } from "@/lib/db";
@@ -6,6 +8,7 @@ import { addWorkerPayment } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function WorkerPaymentsPage() {
+  await requireRoles(ACCESS.finance);
   const [workers, orders, payments] = await Promise.all([
     sql`SELECT id, worker_code, name FROM workers WHERE is_active = true ORDER BY name LIMIT 1000`,
     sql`SELECT id, order_no, campaign_name FROM orders WHERE status <> 'cancelled' ORDER BY created_at DESC LIMIT 500`,
@@ -22,7 +25,7 @@ export default async function WorkerPaymentsPage() {
         action={<Link href="/admin/finance" className="button button-secondary">Back to Finance</Link>} />
       <section className="form-card">
         <div className="form-section-title"><div><h2>Record Subcontractor Payment</h2><p>Progress payments require verified work. Final settlements require every allocated location to be verified.</p></div></div>
-        <form action={addWorkerPayment}>
+        <ActionForm action={addWorkerPayment}>
           <div className="form-grid">
             <label><span>Subcontractor *</span><select name="worker_id" required defaultValue=""><option value="">Select worker</option>{workers.map((w: any) => <option key={w.id} value={w.id}>{w.worker_code ? `${w.worker_code} · ${w.name}` : w.name}</option>)}</select></label>
             <label><span>Payment Date *</span><input type="date" name="payment_date" required defaultValue={new Date().toISOString().slice(0,10)}/></label>
@@ -34,7 +37,7 @@ export default async function WorkerPaymentsPage() {
             <label className="full"><span>Notes</span><textarea name="notes" rows={2}/></label>
           </div>
           <div className="form-actions"><button type="submit" className="button button-primary">Record Subcontractor Payment</button></div>
-        </form>
+        </ActionForm>
       </section>
       <section className="panel" style={{marginTop:24}}>
         <div className="panel-head"><div><h2>Recent Subcontractor Payments</h2><p>Latest 100 payouts with payment date, entry staff and recorded amount.</p></div></div>

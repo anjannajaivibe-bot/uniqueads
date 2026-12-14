@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import { PageHeader } from "@/components/ui";
 import { requireAppUser } from "@/lib/auth/authorization";
 import {
@@ -68,7 +69,7 @@ export default async function SettingsPage() {
 
       <div className="settings-layout">
         <section className="settings-main-column">
-          <form action={saveCompanySettings} className="form-card">
+          <ActionForm action={saveCompanySettings} className="form-card">
             <div className="form-section-title">
               <div>
                 <h2>Company Profile</h2>
@@ -216,7 +217,7 @@ export default async function SettingsPage() {
                 Save Company Settings
               </button>
             </div>
-          </form>
+          </ActionForm>
 
           <section className="panel settings-users-panel">
             <div className="panel-head">
@@ -264,7 +265,7 @@ export default async function SettingsPage() {
                         </span>
                       </td>
                       <td colSpan={2}>
-                        <form
+                        <ActionForm
                           action={updateAppUserAccess}
                           className="settings-user-access-form"
                         >
@@ -292,7 +293,7 @@ export default async function SettingsPage() {
                           >
                             Save
                           </button>
-                        </form>
+                        </ActionForm>
                       </td>
                     </tr>
                   ))}

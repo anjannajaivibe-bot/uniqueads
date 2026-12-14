@@ -1,3 +1,5 @@
+import { validRecordId } from "@/lib/format";
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader, Status } from "@/components/ui";
@@ -75,6 +77,7 @@ export default async function QuotationDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!validRecordId(id)) notFound();
 
   const [quotation, items, activity] = await Promise.all([
     getQuotationById(id),
@@ -239,7 +242,7 @@ export default async function QuotationDetailPage({
                 </div>
               </div>
             ) : (
-              <form action={updateQuotationStatus}>
+              <ActionForm action={updateQuotationStatus}>
                 <input type="hidden" name="quotation_id" value={q.id} />
                 <label className="stacked-field">
                   <span>Status</span>
@@ -254,7 +257,7 @@ export default async function QuotationDetailPage({
                 <button className="button button-primary button-full" type="submit">
                   Update Status
                 </button>
-              </form>
+              </ActionForm>
             )}
 
             {q.status === "accepted" ? (
@@ -266,7 +269,7 @@ export default async function QuotationDetailPage({
                     <p>Carry the approved quotation value directly into operations.</p>
                   </div>
                 </div>
-                <form action={convertQuotationToOrder}>
+                <ActionForm action={convertQuotationToOrder}>
                   <input type="hidden" name="quotation_id" value={q.id} />
                   <label className="stacked-field">
                     <span>Campaign Name *</span>
@@ -313,7 +316,7 @@ export default async function QuotationDetailPage({
                   <button className="button button-primary button-full" type="submit">
                     Create Order
                   </button>
-                </form>
+                </ActionForm>
               </>
             ) : null}
           </article>

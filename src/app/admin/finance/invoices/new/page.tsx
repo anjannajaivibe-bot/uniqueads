@@ -98,6 +98,7 @@ export default async function NewInvoicePage({
       </section>
 
       <InvoiceBuilder
+        key={String(s.id)}
         orderId={String(s.id)}
         orderNo={s.order_no}
         customerName={s.company_name}

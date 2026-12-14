@@ -1,15 +1,10 @@
 "use client";
+import { ActionForm } from "@/components/action-form";
+
 
 import { useState } from "react";
-import { useFormStatus } from "react-dom";
 import { addWorkUpdate } from "@/app/admin/work-progress/actions";
 
-function SaveUpdateButton() {
-  const { pending } = useFormStatus();
-  return <button type="submit" disabled={pending} className="button button-primary" aria-live="polite">
-    {pending ? "Saving your update..." : "Save Update"}
-  </button>;
-}
 
 export function WorkUpdateForm({
   locationId,
@@ -18,7 +13,7 @@ export function WorkUpdateForm({
 }: {
   locationId: string;
   currentProgress: number;
-  clientApproved: boolean;
+  clientApproved?: boolean;
 }) {
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -56,7 +51,7 @@ export function WorkUpdateForm({
   }
 
   return (
-    <form action={addWorkUpdate}>
+    <ActionForm action={addWorkUpdate}>
       <input type="hidden" name="location_id" value={locationId} />
       <input type="hidden" name="latitude" value={latitude} />
       <input type="hidden" name="longitude" value={longitude} />
@@ -85,7 +80,7 @@ export function WorkUpdateForm({
           />
         </label>
 
-        <label>
+        {clientApproved !== undefined && <label>
           <span>Client Approved</span>
           <select
             name="client_approved"
@@ -94,7 +89,7 @@ export function WorkUpdateForm({
             <option value="false">No</option>
             <option value="true">Yes</option>
           </select>
-        </label>
+        </label>}
 
         <div className="gps-capture-box">
           <span>GPS Proof</span>
@@ -118,8 +113,8 @@ export function WorkUpdateForm({
         <a href="/admin/work-progress/live-capture" className="button button-secondary">
           Complete with Live Photo
         </a>
-        <SaveUpdateButton />
+        <button type="submit" className="button button-primary">Save Update</button>
       </div>
-    </form>
+    </ActionForm>
   );
 }

@@ -1,3 +1,5 @@
+import { validRecordId } from "@/lib/format";
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader, Status } from "@/components/ui";
@@ -50,6 +52,7 @@ export default async function WorkLocationPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!validRecordId(id)) notFound();
   const currentUser = await requireAppUser();
   const location = await getWorkLocation(id, currentUser);
 
@@ -133,7 +136,7 @@ export default async function WorkLocationPage({
 
       <div className="work-detail-grid">
         <section className="work-main-column">
-          <article className="form-card">
+          {!["completed", "cancelled"].includes(l.status) && <article className="form-card">
             <div className="form-section-title">
               <div>
                 <h2>Record Field Update</h2>
@@ -143,9 +146,9 @@ export default async function WorkLocationPage({
             <WorkUpdateForm
               locationId={String(l.id)}
               currentProgress={Number(l.progress_percent || 0)}
-              clientApproved={Boolean(l.client_approved)}
+              clientApproved={currentUser.role === "supervisor" ? undefined : Boolean(l.client_approved)}
             />
-          </article>
+          </article>}
 
           <article className="form-card">
             <div className="form-section-title">
@@ -168,7 +171,7 @@ export default async function WorkLocationPage({
                 <h2>Review & Verify Completion</h2>
                 <p>Review the live GPS completion photo, location, sq.ft and timestamp below before approving this site.</p>
               </div></div>
-              <form action={updateOrderLocation}>
+              <ActionForm action={updateOrderLocation}>
                 <input type="hidden" name="order_id" value={l.order_id}/>
                 <input type="hidden" name="location_id" value={l.id}/>
                 <input type="hidden" name="status" value="completed"/>
@@ -180,7 +183,7 @@ export default async function WorkLocationPage({
                 <div className="form-actions">
                   <button type="submit" className="button button-primary">Approve Verified Work</button>
                 </div>
-              </form>
+              </ActionForm>
             </article>
           ) : null}
 

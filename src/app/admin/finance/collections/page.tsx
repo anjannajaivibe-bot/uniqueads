@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { sql } from "@/lib/db";
@@ -48,7 +49,7 @@ export default async function CompanyCollectionsPage({searchParams}: {
       <section className="form-card">
         <div className="form-section-title"><div><h2>Receive Company Payment</h2>
           <p>Choose the originating work order. Receipts cannot exceed its outstanding balance.</p></div></div>
-        <form action={recordCompanyReceipt} className="form-grid">
+        <ActionForm action={recordCompanyReceipt} className="form-grid">
           <label className="full"><span>Company Work Order *</span>
             <select name="order_id" required defaultValue={selected?.id || ""}>
               <option value="">Select work order</option>
@@ -71,7 +72,7 @@ export default async function CompanyCollectionsPage({searchParams}: {
           <label><span>Bank / UPI Reference</span><input name="reference_no" placeholder="Transaction reference" /></label>
           <label className="full"><span>Notes</span><textarea name="notes" rows={2}/></label>
           <div className="form-actions full"><button type="submit" className="button button-primary">Record Receipt</button></div>
-        </form>
+        </ActionForm>
       </section>
       <section className="panel" style={{marginTop:24}}>
         <div className="panel-head"><div><h2>Company Work Order Balances</h2><p>Outstanding across the last 500 work orders, separated by receiving entity.</p></div></div>

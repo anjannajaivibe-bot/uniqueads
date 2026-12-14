@@ -1,3 +1,5 @@
+import { validRecordId } from "@/lib/format";
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader, Status } from "@/components/ui";
@@ -58,11 +60,11 @@ function whatsappHref(invoice: any) {
   const phone = digits.length === 10 ? `91${digits}` : digits;
   const balance = Math.max(
     0,
-    Number(invoice.total_amount) - Number(invoice.amount_paid)
+    (Math.round(Number(invoice.total_amount) * 100) - Math.round(Number(invoice.amount_paid) * 100)) / 100
   );
 
   const message = encodeURIComponent(
-    `Dear ${invoice.contact_person || invoice.company_name}, invoice ${invoice.invoice_no} from Unique Ads is ready. Invoice amount: ${currency(invoice.total_amount)}. Outstanding: ${currency(balance)}. Due date: ${date(invoice.due_date)}.`
+    `Dear ${invoice.contact_person || invoice.company_name}, invoice ${invoice.invoice_no} from ${invoice.entity_code === "unique_advertisers" ? "Unique Advertisers" : "Unique Ads"} is ready. Invoice amount: ${currency(invoice.total_amount)}. Outstanding: ${currency(balance)}. Due date: ${date(invoice.due_date)}.`
   );
 
   return `https://wa.me/${phone}?text=${message}`;
@@ -74,6 +76,7 @@ export default async function InvoiceDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!validRecordId(id)) notFound();
 
   const [invoice, items, payments, activity] = await Promise.all([
     getInvoiceById(id),
@@ -87,7 +90,7 @@ export default async function InvoiceDetailPage({
 
   const balance = Math.max(
     0,
-    Number(i.total_amount) - Number(i.amount_paid)
+    (Math.round(Number(i.total_amount) * 100) - Math.round(Number(i.amount_paid) * 100)) / 100
   );
   const whatsapp = whatsappHref(i);
 
@@ -259,7 +262,7 @@ export default async function InvoiceDetailPage({
                 </div>
               </div>
             ) : (
-              <form action={updateInvoiceStatus}>
+              <ActionForm action={updateInvoiceStatus}>
                 <input type="hidden" name="invoice_id" value={i.id} />
                 <label className="stacked-field">
                   <span>Status</span>
@@ -272,7 +275,7 @@ export default async function InvoiceDetailPage({
                 <button type="submit" className="button button-primary button-full">
                   Update Status
                 </button>
-              </form>
+              </ActionForm>
             )}
 
             {balance > 0 && i.status !== "cancelled" ? (
@@ -284,7 +287,7 @@ export default async function InvoiceDetailPage({
                     <p>Outstanding: {currency(balance)}</p>
                   </div>
                 </div>
-                <form action={recordCustomerPayment}>
+                <ActionForm action={recordCustomerPayment}>
                   <input type="hidden" name="invoice_id" value={i.id} />
                   <label className="stacked-field">
                     <span>Payment Date *</span>
@@ -329,7 +332,7 @@ export default async function InvoiceDetailPage({
                   <button type="submit" className="button button-primary button-full">
                     Record Payment
                   </button>
-                </form>
+                </ActionForm>
               </>
             ) : null}
           </article>

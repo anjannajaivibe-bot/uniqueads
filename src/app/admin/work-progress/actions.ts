@@ -1,5 +1,7 @@
 "use server";
 
+import { submitForm, ValidationError } from "@/lib/submit-form";
+
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
 import { ACCESS, requireRoles } from "@/lib/auth/permissions";
@@ -43,6 +45,10 @@ async function logOrderActivity(
 }
 
 export async function addWorkUpdate(formData: FormData) {
+  return submitForm(() => addWorkUpdateImpl(formData));
+}
+
+async function addWorkUpdateImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.field);
 
   const locationId = clean(formData.get("location_id"));
@@ -50,7 +56,7 @@ export async function addWorkUpdate(formData: FormData) {
   const updateText = clean(formData.get("update_text"));
   const latitude = numberOrNull(formData.get("latitude"));
   const longitude = numberOrNull(formData.get("longitude"));
-  const clientApproved = currentUser.role !== "supervisor" && clean(formData.get("client_approved")) === "true";
+  const clientApproved = currentUser.role === "supervisor" ? null : clean(formData.get("client_approved")) === "true";
 
   const allowed = [
     "started",
@@ -62,20 +68,20 @@ export async function addWorkUpdate(formData: FormData) {
   ];
 
   if (!locationId || !updateStatus || !allowed.includes(updateStatus)) {
-    throw new Error("Location and a valid work status are required.");
+    throw new ValidationError("Location and a valid work status are required.");
   }
 
   if (updateStatus === "completed") {
-    throw new Error(
+    throw new ValidationError(
       "Completion must be recorded through Live Photo Capture with GPS proof."
     );
   }
 
   if (latitude !== null && (latitude < -90 || latitude > 90)) {
-    throw new Error("Invalid latitude.");
+    throw new ValidationError("Invalid latitude.");
   }
   if (longitude !== null && (longitude < -180 || longitude > 180)) {
-    throw new Error("Invalid longitude.");
+    throw new ValidationError("Invalid longitude.");
   }
 
   const rows = await sql`
@@ -107,102 +113,38 @@ export async function addWorkUpdate(formData: FormData) {
   `;
 
   const location = rows[0] as any;
-  if (!location) throw new Error("Work location not found.");
+  if (!location) throw new ValidationError("Work location not found.");
   if (currentUser.role === "supervisor" && !location.supervisor_access) {
-    throw new Error("This work location is not assigned to you.");
+    throw new ValidationError("This work location is not assigned to you.");
   }
 
   const requestedProgress = numberOrNull(formData.get("progress_percent"));
-  const progress =
-    updateStatus === "completed"
-      ? 100
-      : Math.min(
-          100,
-          Math.max(
-            0,
-            requestedProgress === null
-              ? Number(location.progress_percent || 0)
-              : Math.round(requestedProgress)
-          )
-        );
-
-  const mappedLocationStatus =
-    updateStatus === "completed"
-      ? "completed"
-      : updateStatus === "quality_check"
-        ? "quality_check"
-        : updateStatus === "issue" || updateStatus === "paused"
-          ? "blocked"
-          : "in_progress";
+  const progress = requestedProgress ?? Number(location.progress_percent || 0);
+  if (!Number.isInteger(progress) || progress < 0 || progress > 100) {
+    throw new ValidationError("Progress must be a whole percentage between 0 and 100.");
+  }
+  const mappedLocationStatus = updateStatus === "quality_check" ? "quality_check"
+    : updateStatus === "issue" || updateStatus === "paused" ? "blocked" : "in_progress";
 
   const updateRows = await sql`
-    INSERT INTO work_updates (
-      order_id,
-      order_location_id,
-      status,
-      progress_percent,
-      update_text,
-      latitude,
-      longitude,
-      recorded_at,
-      created_by
-    ) VALUES (
-      ${location.order_id}::uuid,
-      ${locationId}::uuid,
-      ${updateStatus},
-      ${progress},
-      ${updateText},
-      ${latitude},
-      ${longitude},
-      now(),
-      ${currentUser.id}
+    WITH changed AS (
+      UPDATE order_locations SET
+        status = ${mappedLocationStatus}, progress_percent = ${progress},
+        client_approved = COALESCE(${clientApproved}::boolean, client_approved),
+        latitude = COALESCE(${latitude}, latitude), longitude = COALESCE(${longitude}, longitude),
+        updated_at = now()
+      WHERE id = ${locationId}::uuid AND status NOT IN ('completed','cancelled')
+      RETURNING id, order_id
     )
-    RETURNING id
+    INSERT INTO work_updates (order_id, order_location_id, status, progress_percent,
+      update_text, latitude, longitude, recorded_at, created_by)
+    SELECT order_id, id, ${updateStatus}, ${progress}, ${updateText}, ${latitude}, ${longitude}, now(), ${currentUser.id}
+    FROM changed RETURNING id
   `;
-
+  if (!updateRows.length) throw new ValidationError("Site status changed. Reload before saving.");
   const workUpdateId = String(updateRows[0].id);
 
-  await sql`
-    UPDATE order_locations
-    SET
-      status = ${mappedLocationStatus},
-      progress_percent = ${progress},
-      client_approved = ${clientApproved},
-      latitude = COALESCE(${latitude}, latitude),
-      longitude = COALESCE(${longitude}, longitude),
-      completed_date = CASE
-        WHEN ${mappedLocationStatus} = 'completed'
-          THEN COALESCE(completed_date, CURRENT_DATE)
-        ELSE NULL
-      END,
-      updated_at = now()
-    WHERE id = ${locationId}::uuid
-  `;
-
-  const statsRows = await sql`
-    SELECT
-      count(*) FILTER (WHERE status <> 'cancelled')::int AS active_locations,
-      count(*) FILTER (WHERE status = 'completed')::int AS completed_locations,
-      count(*) FILTER (WHERE status = 'quality_check')::int AS quality_locations,
-      count(*) FILTER (WHERE status = 'in_progress')::int AS active_work_locations
-    FROM order_locations
-    WHERE order_id = ${location.order_id}::uuid
-  `;
-
-  const stats = statsRows[0] as any;
-  const allCompleted =
-    Number(stats.active_locations || 0) > 0 &&
-    Number(stats.completed_locations || 0) === Number(stats.active_locations || 0);
-
-  if (allCompleted) {
-    await sql`
-      UPDATE orders
-      SET status = 'completed',
-          completed_date = COALESCE(completed_date, CURRENT_DATE),
-          updated_at = now()
-      WHERE id = ${location.order_id}::uuid
-    `;
-  } else if (updateStatus === "quality_check") {
+  if (updateStatus === "quality_check") {
     await sql`
       UPDATE orders
       SET status = 'quality_check', updated_at = now()

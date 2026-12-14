@@ -1,8 +1,9 @@
+import { validRecordId } from "@/lib/format";
+import { ActionForm } from "@/components/action-form";
 import { ACCESS, requireRoles } from "@/lib/auth/permissions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader, Status } from "@/components/ui";
-import { sql } from "@/lib/db";
 import {
   getActiveWorkers,
   getOrderActivity,
@@ -83,6 +84,7 @@ export default async function OrderDetailPage({
 }) {
   const currentUser = await requireRoles(ACCESS.operations);
   const { id } = await params;
+  if (!validRecordId(id)) notFound();
 
   const [order, locations, assignments, activity, supervisors, workers] =
     await Promise.all([
@@ -96,12 +98,12 @@ export default async function OrderDetailPage({
 
   if (!order) notFound();
   const o = order as any;
-  const receiptRows = await sql`SELECT COALESCE(sum(amount),0) AS paid FROM customer_payments WHERE order_id = ${id}::uuid`;
-  const received = Number(receiptRows[0]?.paid || 0);
+  const received = Number(o.received);
   const balance = Math.max(0, Number(o.total_order_amount) - received);
 
-  const locationCount = locations.length;
-  const assignedAreaSqft = locations.filter((l:any)=>l.status !== "cancelled").reduce((sum:number,l:any)=>sum+Number(l.area_sqft || 0),0);
+  const activeLocations = locations.filter(location => location.status !== "cancelled");
+  const locationCount = activeLocations.length;
+  const assignedAreaSqft = activeLocations.reduce((sum:number,l:any)=>sum+Number(l.area_sqft || 0),0);
   const remainingAreaSqft = o.contract_area_sqft === null ? null : Math.max(0,Number(o.contract_area_sqft) - assignedAreaSqft);
   const completedLocations = locations.filter(
     (location: any) => location.status === "completed"
@@ -110,7 +112,7 @@ export default async function OrderDetailPage({
     locationCount === 0
       ? 0
       : Math.round(
-          locations.reduce(
+          activeLocations.reduce(
             (sum: number, location: any) =>
               sum + Number(location.progress_percent || 0),
             0
@@ -213,7 +215,7 @@ export default async function OrderDetailPage({
               </div>
             </div>
 
-            <form action={updateOrder}>
+            <ActionForm action={updateOrder}>
               <input type="hidden" name="order_id" value={o.id} />
               <div className="form-grid">
                 <label>
@@ -257,7 +259,7 @@ export default async function OrderDetailPage({
                   Save Planning
                 </button>
               </div>
-            </form>
+            </ActionForm>
           </article>
 
           <article className="form-card">
@@ -268,7 +270,7 @@ export default async function OrderDetailPage({
               </div>
             </div>
 
-            <form action={addOrderLocation}>
+            <ActionForm action={addOrderLocation}>
               <input type="hidden" name="order_id" value={o.id} />
               <div className="form-grid">
                 <label>
@@ -338,7 +340,7 @@ export default async function OrderDetailPage({
                   Add Location
                 </button>
               </div>
-            </form>
+            </ActionForm>
 
             <div className="execution-location-list">
               {locations.length === 0 ? (
@@ -377,7 +379,7 @@ export default async function OrderDetailPage({
                         <div><span>Completed</span><strong>{date(location.completed_date)}</strong></div>
                       </div>
 
-                      <form action={updateOrderLocation}>
+                      <ActionForm action={updateOrderLocation}>
                         <input type="hidden" name="order_id" value={o.id} />
                         <input type="hidden" name="location_id" value={location.id} />
                         <div className="form-grid compact-grid">
@@ -424,7 +426,7 @@ export default async function OrderDetailPage({
                             Update Location
                           </button>
                         </div>
-                      </form>
+                      </ActionForm>
                     </div>
                   </details>
                 ))
@@ -445,7 +447,7 @@ export default async function OrderDetailPage({
                 No active subcontractors exist yet. Add a subcontractor and create a linked login in Settings → Users & Access.
               </div>
             ) : (
-              <form action={assignWorkerToOrder}>
+              <ActionForm action={assignWorkerToOrder}>
                 <input type="hidden" name="order_id" value={o.id} />
                 <div className="form-grid">
                   <label>
@@ -496,7 +498,7 @@ export default async function OrderDetailPage({
                     Allocate Work
                   </button>
                 </div>
-              </form>
+              </ActionForm>
             )}
 
             <div className="assignment-list">
@@ -538,7 +540,7 @@ export default async function OrderDetailPage({
               </div>
             </div>
 
-            <form action={updateOrderStatus}>
+            <ActionForm action={updateOrderStatus}>
               <input type="hidden" name="order_id" value={o.id} />
               <label className="stacked-field">
                 <span>Status</span>
@@ -560,7 +562,7 @@ export default async function OrderDetailPage({
               <button type="submit" className="button button-primary button-full">
                 Update Status
               </button>
-            </form>
+            </ActionForm>
 
             <div className="side-divider" />
 

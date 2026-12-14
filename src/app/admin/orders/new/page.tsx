@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { OrderSqftPricing } from "@/components/order-sqft-pricing";
@@ -22,9 +24,10 @@ export default async function NewWorkOrderPage({
         description="Record the company work order in sq.ft against Unique Ads or Unique Advertisers."
         action={<Link href="/admin/orders" className="button button-secondary">Back to Work Orders</Link>}
       />
-      <form action={createWorkOrder} className="form-card">
+      <ActionForm action={createWorkOrder} className="form-card">
+        <input type="hidden" name="request_id" value={randomUUID()} />
         <div className="form-section-title">
-          <div><h2>Customer & Work Details</h2><p>Register the customer first if they are not yet listed.</p></div>
+          <div><h2>Customer & Work Details</h2><p>Enter the customer’s work order number, invoice reference, or both.</p></div>
         </div>
         <div className="form-grid">
           <label>
@@ -85,7 +88,7 @@ export default async function NewWorkOrderPage({
         <div className="form-actions">
           <button type="submit" className="button button-primary">Save Company Work Order</button>
         </div>
-      </form>
+      </ActionForm>
     </>
   );
 }

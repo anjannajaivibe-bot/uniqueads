@@ -58,8 +58,8 @@ export async function getExecutiveReport(range: ReportRange) {
 
       ROUND(COALESCE((
         SELECT avg(progress_percent)
-        FROM order_locations
-        WHERE status <> 'cancelled'
+        FROM order_locations ol JOIN orders o ON o.id = ol.order_id
+        WHERE ol.status <> 'cancelled' AND o.status <> 'cancelled'
       ), 0))::int AS location_completion
   `;
 
@@ -140,29 +140,11 @@ export async function getCustomerOutstandingReport() {
       c.customer_code,
       c.company_name,
       c.phone,
-      COALESCE(i.total_invoiced, 0) AS total_invoiced,
-      COALESCE(p.total_received, 0) AS total_received,
-      GREATEST(
-        0,
-        COALESCE(i.total_invoiced, 0) - COALESCE(p.total_received, 0)
-      ) AS outstanding
+      sum(i.total_amount - i.amount_paid) AS outstanding
     FROM customers c
-    LEFT JOIN LATERAL (
-      SELECT COALESCE(sum(total_amount), 0) AS total_invoiced
-      FROM invoices
-      WHERE customer_id = c.id
-        AND status <> 'cancelled'
-    ) i ON true
-    LEFT JOIN LATERAL (
-      SELECT COALESCE(sum(amount), 0) AS total_received
-      FROM customer_payments
-      WHERE customer_id = c.id
-    ) p ON true
-    WHERE c.is_active = true
-      AND GREATEST(
-        0,
-        COALESCE(i.total_invoiced, 0) - COALESCE(p.total_received, 0)
-      ) > 0
+    JOIN invoices i ON i.customer_id = c.id AND i.status <> 'cancelled'
+    GROUP BY c.id
+    HAVING sum(i.total_amount - i.amount_paid) > 0
     ORDER BY outstanding DESC
     LIMIT 100
   `;
@@ -236,7 +218,6 @@ export async function getWorkerPaymentReport(range: ReportRange) {
     LEFT JOIN worker_payments wp
       ON wp.worker_id = w.id
       AND wp.payment_date BETWEEN ${range.from}::date AND ${range.to}::date
-    WHERE w.is_active = true
     GROUP BY w.id, w.worker_code, w.name, w.skill
     HAVING COALESCE(sum(wp.amount), 0) > 0
     ORDER BY paid_total DESC

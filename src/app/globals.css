@@ -238,3 +238,31 @@ button,input,select,textarea{touch-action:manipulation}
  .ua-login-form-wrap{padding:20px 16px 36px!important}
 }
 @media(max-width:760px){.topbar-install-link{display:none}}
+
+.action-fields { display: contents; border: 0; padding: 0; margin: 0; min-width: 0; }
+.admin-shell form[aria-busy="true"] button { opacity: .7; cursor: wait; }
+@media (max-width: 680px) {
+  .admin-shell form :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    font-size: 16px;
+    min-height: 44px;
+    max-width: 100%;
+  }
+  .admin-shell form button { min-height: 44px; }
+  .admin-shell .form-grid > *, .admin-shell .form-grid label { min-width: 0; }
+}
+
+@media screen and (max-width: 820px) {
+  .print-document-shell { padding: 8px; }
+  .quotation-document { width: 100%; padding: 12px; overflow-wrap: anywhere; }
+  .quotation-document-table { display: block; overflow-x: auto; }
+  .quotation-document-head, .quotation-document-footer { flex-wrap: wrap; }
+  .quotation-document-meta, .quotation-document-bottom { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 420px) {
+  .report-filter-form { grid-template-columns: 1fr; }
+  .report-kpi-grid, .report-status-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .report-filter-panel, .report-kpi-grid > *, .report-status-strip > * { min-width: 0; overflow-wrap: anywhere; }
+}
+
+.report-two-column > .panel, .report-insight-grid > .panel { min-width: 0; }

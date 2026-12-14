@@ -9,7 +9,8 @@ function currency(value: unknown) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(Number(value || 0));
 }
 
@@ -40,7 +41,7 @@ export default async function CustomersPage() {
         <StatCard label="Total Invoiced" value={currency(invoiceTotal)} />
         <StatCard
           label="Outstanding"
-          value={currency(Math.max(0, invoiceTotal - receivedTotal))}
+          value={currency((counts as any).outstanding)}
           note={`Received ${currency(receivedTotal)}`}
         />
       </div>

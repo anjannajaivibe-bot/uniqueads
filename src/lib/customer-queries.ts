@@ -58,6 +58,7 @@ export async function getCustomerCounts() {
   const financial = await sql`
     SELECT
       COALESCE((SELECT sum(total_amount) FROM invoices WHERE status <> 'cancelled'), 0) AS invoice_total,
+      COALESCE((SELECT sum(total_amount - amount_paid) FROM invoices WHERE status <> 'cancelled'), 0) AS outstanding,
       COALESCE((SELECT sum(amount) FROM customer_payments), 0) AS received_total
   `;
 
@@ -71,6 +72,10 @@ export async function getCustomerById(id: string) {
   const rows = await sql`
     SELECT
       c.*,
+      (SELECT sum(total_order_amount) FROM orders WHERE customer_id=c.id AND status <> 'cancelled') AS order_value,
+      (SELECT sum(total_amount) FROM invoices WHERE customer_id=c.id AND status <> 'cancelled') AS invoiced,
+      (SELECT sum(total_amount - amount_paid) FROM invoices WHERE customer_id=c.id AND status <> 'cancelled') AS outstanding,
+      (SELECT sum(amount) FROM customer_payments WHERE customer_id=c.id) AS received,
       creator.full_name AS created_by_name
     FROM customers c
     LEFT JOIN app_users creator ON creator.id = c.created_by

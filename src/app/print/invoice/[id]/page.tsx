@@ -1,3 +1,4 @@
+import { validRecordId } from "@/lib/format";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
 import { sql } from "@/lib/db";
@@ -36,6 +37,7 @@ export default async function InvoicePrintPage({
 }) {
   await requireRoles(ACCESS.finance);
   const { id } = await params;
+  if (!validRecordId(id)) notFound();
 
   const [invoice, items, settings] = await Promise.all([
     getInvoiceById(id),

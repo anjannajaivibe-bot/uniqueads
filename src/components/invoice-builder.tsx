@@ -1,4 +1,8 @@
 "use client";
+import { ActionForm } from "@/components/action-form";
+
+import { documentTotals, lineAmount } from "@/lib/pricing";
+
 
 import { useMemo, useState } from "react";
 import { createInvoice } from "@/app/admin/finance/actions";
@@ -88,31 +92,8 @@ export function InvoiceBuilder({
         : "none";
   const [taxMode, setTaxMode] = useState(initialTaxMode);
 
-  const totals = useMemo(() => {
-    const subtotal = items.reduce(
-      (sum, item) =>
-        sum +
-        Math.max(0, Number(item.quantity) || 0) *
-          Math.max(0, Number(item.rate) || 0),
-      0
-    );
-
-    const safeDiscount = Math.min(Math.max(0, Number(discount) || 0), subtotal);
-    const taxable = subtotal - safeDiscount;
-    const cgst = taxMode === "intra_18" ? taxable * 0.09 : 0;
-    const sgst = taxMode === "intra_18" ? taxable * 0.09 : 0;
-    const igst = taxMode === "inter_18" ? taxable * 0.18 : 0;
-
-    return {
-      subtotal,
-      safeDiscount,
-      taxable,
-      cgst,
-      sgst,
-      igst,
-      total: taxable + cgst + sgst + igst,
-    };
-  }, [items, discount, taxMode]);
+  const totals = useMemo(() => documentTotals(items, Number(discount), taxMode),
+    [items, discount, taxMode]);
 
   function updateItem(id: string, patch: Partial<Item>) {
     setItems((current) =>
@@ -140,7 +121,7 @@ export function InvoiceBuilder({
   }
 
   return (
-    <form action={createInvoice} className="quotation-builder">
+    <ActionForm action={createInvoice} className="quotation-builder">
       <input type="hidden" name="order_id" value={orderId} />
       <input type="hidden" name="items_json" value={JSON.stringify(items)} />
 
@@ -239,8 +220,7 @@ export function InvoiceBuilder({
 
           {items.map((item, index) => {
             const amount =
-              Math.max(0, Number(item.quantity) || 0) *
-              Math.max(0, Number(item.rate) || 0);
+              lineAmount(item.quantity, item.rate);
 
             return (
               <div className="quote-item-row" key={item.id}>
@@ -321,6 +301,6 @@ export function InvoiceBuilder({
           </button>
         </div>
       </section>
-    </form>
+    </ActionForm>
   );
 }

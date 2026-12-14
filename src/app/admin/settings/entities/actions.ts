@@ -1,23 +1,29 @@
 "use server";
 
+import { submitForm, ValidationError } from "@/lib/submit-form";
+
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
 import { ACCESS, requireRoles } from "@/lib/auth/permissions";
 
 export async function saveEntityProfile(form: FormData) {
+  return submitForm(() => saveEntityProfileImpl(form));
+}
+
+async function saveEntityProfileImpl(form: FormData) {
   await requireRoles(ACCESS.settings);
   const code = String(form.get("code") ?? "");
   if (code !== "unique_ads" && code !== "unique_advertisers") {
-    throw new Error("Invalid receiving entity.");
+    throw new ValidationError("Invalid receiving entity.");
   }
   const get = (name: string) => String(form.get(name) ?? "").trim() || null;
   const gst = get("gstin");
   const pan = get("pan");
   if (gst && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i.test(gst)) {
-    throw new Error("GSTIN format is invalid.");
+    throw new ValidationError("GSTIN format is invalid.");
   }
   if (pan && !/^[A-Z]{5}\d{4}[A-Z]$/i.test(pan)) {
-    throw new Error("PAN format is invalid.");
+    throw new ValidationError("PAN format is invalid.");
   }
   await sql`
     UPDATE public.business_entities

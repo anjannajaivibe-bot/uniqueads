@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { neon } from "@neondatabase/serverless";
 
@@ -6,6 +7,7 @@ export const APP_SESSION_COOKIE = "uniqueads_app_session";
 type SessionPayload = {
   userId: string;
   username: string;
+  passwordVersion: string | null;
   exp: number;
 };
 
@@ -79,11 +81,13 @@ async function sign(value: string) {
 export async function createPasswordSessionToken(
   userId: string,
   username: string,
+  passwordVersion: string | null,
   hours = 12
 ) {
   const payload: SessionPayload = {
     userId,
     username,
+    passwordVersion,
     exp: Math.floor(Date.now() / 1000) + hours * 60 * 60,
   };
 
@@ -110,6 +114,7 @@ export async function verifyPasswordSessionToken(
     ) as SessionPayload;
 
     if (
+      payload.passwordVersion === undefined ||
       !payload.userId ||
       !payload.username ||
       !Number.isFinite(payload.exp) ||
@@ -124,7 +129,7 @@ export async function verifyPasswordSessionToken(
   }
 }
 
-export async function getPasswordSessionAppUser() {
+export const getPasswordSessionAppUser = cache(async () => {
   const cookieStore = await cookies();
   const token = cookieStore.get(APP_SESSION_COOKIE)?.value;
   const payload = await verifyPasswordSessionToken(token);
@@ -138,13 +143,17 @@ export async function getPasswordSessionAppUser() {
 
   const sql = neon(databaseUrl);
   const rows = await sql`
-    select *
+    select id, auth_user_id, full_name, email, username, worker_id, role, is_active
     from public.app_users
     where id = ${payload.userId}
       and lower(username) = lower(${payload.username})
+      and extract(epoch from password_changed_at)::text is not distinct from ${payload.passwordVersion}::text
       and is_active = true
+      and (role <> 'supervisor' or worker_id is null or exists (
+        select 1 from public.workers w where w.id = app_users.worker_id and w.is_active
+      ))
     limit 1
   `;
 
   return rows[0] || null;
-}
+});

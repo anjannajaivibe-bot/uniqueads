@@ -1,3 +1,5 @@
+import { validRecordId } from "@/lib/format";
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui";
@@ -5,7 +7,6 @@ import {
   getCustomerActivity,
   getCustomerById,
   getCustomerInvoices,
-  getCustomerLeads,
   getCustomerOrders,
   getCustomerPayments,
   getCustomerQuotations,
@@ -67,6 +68,7 @@ export default async function CustomerDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!validRecordId(id)) notFound();
 
   const [
     customer,
@@ -81,26 +83,16 @@ export default async function CustomerDetailPage({
     getCustomerQuotations(id),
     getCustomerInvoices(id),
     getCustomerPayments(id),
-    getCustomerLeads(id),
     getCustomerActivity(id),
   ]);
 
   if (!customer) notFound();
   const c = customer as any;
 
-  const orderValue = (orders as any[]).reduce(
-    (sum, row) => sum + Number(row.total_order_amount || 0),
-    0
-  );
-  const invoiced = (invoices as any[]).reduce(
-    (sum, row) => sum + Number(row.total_amount || 0),
-    0
-  );
-  const received = (payments as any[]).reduce(
-    (sum, row) => sum + Number(row.amount || 0),
-    0
-  );
-  const outstanding = Math.max(0, invoiced - received);
+  const orderValue = Number(c.order_value ?? 0);
+  const invoiced = Number(c.invoiced ?? 0);
+  const received = Number(c.received ?? 0);
+  const outstanding = Number(c.outstanding ?? 0);
   const whatsapp = whatsappHref(c.whatsapp || c.phone);
 
   return (
@@ -179,7 +171,7 @@ export default async function CustomerDetailPage({
               </div>
             </div>
 
-            <form action={updateCustomer}>
+            <ActionForm action={updateCustomer}>
               <input type="hidden" name="customer_id" value={c.id} />
               <div className="form-grid">
                 <label>
@@ -238,7 +230,7 @@ export default async function CustomerDetailPage({
                   Save Customer
                 </button>
               </div>
-            </form>
+            </ActionForm>
           </article>
 
           <article className="panel">
@@ -379,7 +371,7 @@ export default async function CustomerDetailPage({
                 <p>Inactive customers stay in history but cannot be selected for new quotations.</p>
               </div>
             </div>
-            <form action={toggleCustomerActive}>
+            <ActionForm action={toggleCustomerActive}>
               <input type="hidden" name="customer_id" value={c.id} />
               <input type="hidden" name="next_active" value={c.is_active ? "false" : "true"} />
               <button
@@ -388,7 +380,7 @@ export default async function CustomerDetailPage({
               >
                 {c.is_active ? "Deactivate Customer" : "Reactivate Customer"}
               </button>
-            </form>
+            </ActionForm>
 
             <div className="side-divider" />
 

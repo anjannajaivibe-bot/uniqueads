@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { PageHeader, StatCard } from "@/components/ui";
 import {
@@ -32,7 +33,8 @@ function currency(value: unknown) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(Number(value || 0));
 }
 
@@ -198,7 +200,7 @@ export default async function FinancePage() {
             </div>
           </div>
 
-          <form action={createExpense}>
+          <ActionForm action={createExpense}>
             <div className="form-grid">
               <label>
                 <span>Expense Date *</span>
@@ -282,7 +284,7 @@ export default async function FinancePage() {
                 Save Expense
               </button>
             </div>
-          </form>
+          </ActionForm>
         </section>
 
         <section className="panel">

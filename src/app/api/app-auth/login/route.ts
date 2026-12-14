@@ -13,7 +13,7 @@ const DUMMY_PASSWORD_HASH =
 
 function safeNext(value: FormDataEntryValue | null) {
   const next = String(value || "/admin");
-  return next.startsWith("/") && !next.startsWith("//")
+  return /^\/admin(?:[/?#]|$)/.test(next) && !next.includes("\\")
     ? next
     : "/admin";
 }
@@ -58,7 +58,11 @@ export async function POST(request: NextRequest) {
 
   const sql = neon(databaseUrl);
   const users = await sql`
-    select *
+    select id, username, password_hash,
+      (is_active and (role <> 'supervisor' or worker_id is null or exists (
+        select 1 from public.workers w where w.id = app_users.worker_id and w.is_active
+      ))) as is_active, locked_until, failed_login_attempts,
+      extract(epoch from password_changed_at)::text as password_version
     from public.app_users
     where lower(username) = lower(${username})
     limit 1
@@ -150,6 +154,7 @@ export async function POST(request: NextRequest) {
   const token = await createPasswordSessionToken(
     user.id,
     user.username,
+    user.password_version,
     12
   );
 

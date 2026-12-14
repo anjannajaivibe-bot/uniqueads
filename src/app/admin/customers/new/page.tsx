@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { createCustomer } from "../actions";
@@ -15,7 +16,7 @@ export default function NewCustomerPage() {
         }
       />
 
-      <form action={createCustomer} className="form-card">
+      <ActionForm action={createCustomer} className="form-card">
         <div className="form-section-title">
           <div>
             <h2>Customer Profile</h2>
@@ -84,7 +85,7 @@ export default function NewCustomerPage() {
             Save Customer
           </button>
         </div>
-      </form>
+      </ActionForm>
     </>
   );
 }

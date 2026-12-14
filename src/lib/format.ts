@@ -3,7 +3,8 @@ export function inr(value: number | string | null | undefined) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount);
 }
 
@@ -18,4 +19,8 @@ export function date(value: string | Date | null | undefined) {
     month: "short",
     year: "numeric",
   }).format(new Date(value));
+}
+
+export function validRecordId(id: string) {
+  return /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id);
 }

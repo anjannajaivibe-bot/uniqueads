@@ -13,7 +13,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1151.0",
     "@neon/config": "^1.9.1",
     "@neondatabase/serverless": "1.2.0",
-    "next": "16.4.0",
+    "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

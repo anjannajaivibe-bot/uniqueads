@@ -1,3 +1,5 @@
+import { validRecordId } from "@/lib/format";
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui";
@@ -72,6 +74,7 @@ export default async function WorkerDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (!validRecordId(id)) notFound();
 
   const [worker, assignments, payments, activity] = await Promise.all([
     getWorkerById(id),
@@ -155,7 +158,7 @@ export default async function WorkerDetailPage({
               </div>
             </div>
 
-            <form action={updateWorker}>
+            <ActionForm action={updateWorker}>
               <input type="hidden" name="worker_id" value={w.id} />
               <div className="form-grid">
                 <label>
@@ -237,7 +240,7 @@ export default async function WorkerDetailPage({
                   Save Worker
                 </button>
               </div>
-            </form>
+            </ActionForm>
           </article>
 
           <article className="panel">
@@ -371,7 +374,7 @@ export default async function WorkerDetailPage({
               </div>
             </div>
 
-            <form action={toggleWorkerActive}>
+            <ActionForm action={toggleWorkerActive}>
               <input type="hidden" name="worker_id" value={w.id} />
               <input type="hidden" name="next_active" value={w.is_active ? "false" : "true"} />
               <button
@@ -380,7 +383,7 @@ export default async function WorkerDetailPage({
               >
                 {w.is_active ? "Deactivate Worker" : "Reactivate Worker"}
               </button>
-            </form>
+            </ActionForm>
 
             <div className="side-divider" />
 

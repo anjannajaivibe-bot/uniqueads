@@ -1,3 +1,4 @@
+import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { createWorker } from "../actions";
@@ -15,7 +16,7 @@ export default function NewWorkerPage() {
         }
       />
 
-      <form action={createWorker} className="form-card">
+      <ActionForm action={createWorker} className="form-card">
         <div className="form-section-title">
           <div>
             <h2>Worker Profile</h2>
@@ -110,7 +111,7 @@ export default function NewWorkerPage() {
             Save Worker
           </button>
         </div>
-      </form>
+      </ActionForm>
     </>
   );
 }

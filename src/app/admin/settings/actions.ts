@@ -1,5 +1,7 @@
 "use server";
 
+import { submitForm, ValidationError } from "@/lib/submit-form";
+
 import { revalidatePath } from "next/cache";
 import { sql } from "@/lib/db";
 import { requireAppUser } from "@/lib/auth/authorization";
@@ -17,14 +19,11 @@ function clean(value: FormDataEntryValue | null) {
   return text || null;
 }
 
-function lower(value: FormDataEntryValue | null) {
-  return String(value ?? "").trim().toLowerCase();
-}
 
 async function requireSuperAdmin() {
   const currentUser = await requireAppUser();
   if (currentUser.role !== "super_admin") {
-    throw new Error("Only a Super Admin can change Settings and user access.");
+    throw new ValidationError("Only a Super Admin can change Settings and user access.");
   }
   return currentUser;
 }
@@ -57,6 +56,10 @@ async function logActivity(
 }
 
 export async function saveCompanySettings(formData: FormData) {
+  return submitForm(() => saveCompanySettingsImpl(formData));
+}
+
+async function saveCompanySettingsImpl(formData: FormData) {
   const currentUser = await requireSuperAdmin();
 
   const companyName = clean(formData.get("company_name")) || "Unique Ads";
@@ -153,64 +156,11 @@ export async function saveCompanySettings(formData: FormData) {
   revalidatePath("/admin/finance/invoices/new");
 }
 
-export async function createAppUser(formData: FormData) {
-  const currentUser = await requireSuperAdmin();
-
-  const fullName = clean(formData.get("full_name"));
-  const email = lower(formData.get("email"));
-  const phone = clean(formData.get("phone"));
-  const role = clean(formData.get("role")) || "sales";
-
-  if (!fullName || !email) {
-    throw new Error("Full name and email are required.");
-  }
-
-  if (!roles.includes(role as (typeof roles)[number])) {
-    throw new Error("Invalid role.");
-  }
-
-  const rows = await sql`
-    INSERT INTO app_users (
-      full_name,
-      email,
-      phone,
-      role,
-      is_active
-    ) VALUES (
-      ${fullName},
-      ${email},
-      ${phone},
-      ${role},
-      true
-    )
-    ON CONFLICT (email) DO UPDATE
-    SET
-      full_name = EXCLUDED.full_name,
-      phone = EXCLUDED.phone,
-      role = EXCLUDED.role,
-      is_active = true,
-      updated_at = now()
-    RETURNING id, auth_user_id
-  `;
-
-  const userId = String(rows[0].id);
-
-  await logActivity(
-    currentUser.id,
-    "app_user",
-    userId,
-    "app_user_created_or_updated",
-    `Access profile prepared for ${email}.`,
-    {
-      role,
-      already_linked_to_auth: Boolean(rows[0].auth_user_id),
-    }
-  );
-
-  revalidatePath("/admin/settings");
+export async function updateAppUserAccess(formData: FormData) {
+  return submitForm(() => updateAppUserAccessImpl(formData));
 }
 
-export async function updateAppUserAccess(formData: FormData) {
+async function updateAppUserAccessImpl(formData: FormData) {
   const currentUser = await requireSuperAdmin();
 
   const userId = clean(formData.get("user_id"));
@@ -218,7 +168,7 @@ export async function updateAppUserAccess(formData: FormData) {
   const active = clean(formData.get("is_active")) === "true";
 
   if (!userId || !role || !roles.includes(role as (typeof roles)[number])) {
-    throw new Error("Invalid user access update.");
+    throw new ValidationError("Invalid user access update.");
   }
 
   const targetRows = await sql`
@@ -229,14 +179,14 @@ export async function updateAppUserAccess(formData: FormData) {
   `;
 
   const target = targetRows[0] as any;
-  if (!target) throw new Error("User not found.");
+  if (!target) throw new ValidationError("User not found.");
 
   if (String(target.id) === String(currentUser.id)) {
     if (!active) {
-      throw new Error("You cannot deactivate your own Super Admin account.");
+      throw new ValidationError("You cannot deactivate your own Super Admin account.");
     }
     if (role !== "super_admin") {
-      throw new Error("You cannot remove your own Super Admin role.");
+      throw new ValidationError("You cannot remove your own Super Admin role.");
     }
   }
 
@@ -253,7 +203,7 @@ export async function updateAppUserAccess(formData: FormData) {
     `;
 
     if (Number(admins[0]?.count || 0) <= 1) {
-      throw new Error("At least one active Super Admin must remain.");
+      throw new ValidationError("At least one active Super Admin must remain.");
     }
   }
 

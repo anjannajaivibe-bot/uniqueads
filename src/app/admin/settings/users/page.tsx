@@ -1,3 +1,4 @@
+import { UserForm } from "@/components/user-form";
 import { redirect } from "next/navigation";
 import { neon } from "@neondatabase/serverless";
 import { getPasswordSessionAppUser } from "@/lib/auth/password-session";
@@ -98,9 +99,7 @@ export default async function UsersAccessPage({
       }}>
         <h2 style={{ marginTop: 0 }}>Create Subcontractor / Staff Login</h2>
 
-        <form
-          method="post"
-          action="/api/admin/users/manage"
+        <UserForm
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))",
@@ -116,7 +115,7 @@ export default async function UsersAccessPage({
 
           <label>
             <div>Username</div>
-            <input name="username" required style={{ width: "100%" }} />
+            <input name="username" pattern="[a-zA-Z0-9._\-]{3,40}" title="Use 3 to 40 letters, numbers, dots, underscores or hyphens" required style={{ width: "100%" }} />
           </label>
 
           <label>
@@ -124,7 +123,7 @@ export default async function UsersAccessPage({
             <input
               name="password"
               type="password"
-              minLength={8}
+              minLength={8} maxLength={256} autoComplete="new-password"
               required
               style={{ width: "100%" }}
             />
@@ -180,7 +179,7 @@ export default async function UsersAccessPage({
                 border: 0,
                 borderRadius: 9,
                 background: "#f47b20",
-                color: "white",
+                color: "#081a3d",
                 fontWeight: 850,
                 padding: "11px 18px",
                 cursor: "pointer",
@@ -189,7 +188,7 @@ export default async function UsersAccessPage({
               Create Login
             </button>
           </div>
-        </form>
+        </UserForm>
       </section>
 
       <section style={{
@@ -256,9 +255,7 @@ export default async function UsersAccessPage({
                     : "Never"}
                 </td>
                 <td style={{ padding: 8 }}>
-                  <form
-                    method="post"
-                    action="/api/admin/users/manage"
+                  <UserForm
                     style={{ display: "flex", gap: 6 }}
                   >
                     <input
@@ -274,16 +271,17 @@ export default async function UsersAccessPage({
                     <input
                       name="password"
                       type="password"
-                      minLength={8}
+                      minLength={8} maxLength={256} autoComplete="new-password"
                       required
-                      placeholder="New password"
+                      aria-label="New password" placeholder="New password"
                       style={{ width: 140 }}
                     />
                     <button type="submit">Reset</button>
-                  </form>
+                  </UserForm>
                 </td>
                 <td style={{ padding: 8 }}>
-                  <form method="post" action="/api/admin/users/manage">
+                  <UserForm>
+                    <input type="hidden" name="next_active" value={user.is_active ? "false" : "true"} />
                     <input
                       type="hidden"
                       name="action"
@@ -300,7 +298,7 @@ export default async function UsersAccessPage({
                     >
                       {user.is_active ? "Disable" : "Enable"}
                     </button>
-                  </form>
+                  </UserForm>
                 </td>
               </tr>
             ))}

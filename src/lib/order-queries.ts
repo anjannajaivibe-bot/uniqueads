@@ -35,7 +35,7 @@ export async function getOrderList() {
         count(*) FILTER (WHERE ol.status = 'completed') AS completed_locations,
         ROUND(COALESCE(AVG(ol.progress_percent), 0)) AS progress_percent
       FROM order_locations ol
-      WHERE ol.order_id = o.id
+      WHERE ol.order_id = o.id AND ol.status <> 'cancelled'
     ) loc ON true
     ORDER BY
       CASE
@@ -67,7 +67,7 @@ export async function getOrderCounts() {
               = date_trunc('month', CURRENT_DATE::timestamp)
       )::int AS completed_month_count,
       COALESCE(sum(total_order_amount) FILTER (
-        WHERE date_trunc('month', created_at)
+        WHERE status <> 'cancelled' AND date_trunc('month', created_at)
               = date_trunc('month', now())
       ), 0) AS month_order_value
     FROM orders
@@ -79,6 +79,7 @@ export async function getOrderById(id: string) {
   const rows = await sql`
     SELECT
       o.*,
+      (SELECT COALESCE(sum(amount),0) FROM customer_payments WHERE order_id=o.id) AS received,
       c.customer_code,
       c.company_name,
       c.contact_person,

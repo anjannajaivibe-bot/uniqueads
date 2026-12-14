@@ -1,5 +1,9 @@
 "use server";
 
+import { submitForm, ValidationError } from "@/lib/submit-form";
+import { documentTotals, lineAmount } from "@/lib/pricing";
+
+
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -19,10 +23,11 @@ function clean(value: FormDataEntryValue | null) {
 }
 
 function money(value: unknown) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed >= 0
-    ? Math.round(parsed * 100) / 100
-    : 0;
+  const text = String(value ?? "0").trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text) || Number(text) >= 1e12) {
+    throw new ValidationError("Enter a nonnegative amount with at most two decimal places.");
+  }
+  return Number(text);
 }
 
 function invoiceNo() {
@@ -38,27 +43,29 @@ function expenseNo() {
 }
 
 function parseItems(raw: string | null): InvoiceItemInput[] {
-  if (!raw) throw new Error("At least one invoice item is required.");
+  if (!raw) throw new ValidationError("At least one invoice item is required.");
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error("Invoice items are invalid.");
+    throw new ValidationError("Invoice items are invalid.");
   }
 
   if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 50) {
-    throw new Error("Invoice must contain between 1 and 50 items.");
+    throw new ValidationError("Invoice must contain between 1 and 50 items.");
   }
 
   return parsed.map((item: any) => {
     const description = String(item?.description ?? "").trim();
     const quantity = money(item?.quantity);
-    const rate = money(item?.rate);
+    if (item?.rate == null) throw new ValidationError("Every item needs a rate.");
+    const rate = money(item.rate);
     const unit = String(item?.unit ?? "").trim() || null;
 
-    if (!description) throw new Error("Every invoice item needs a description.");
-    if (quantity <= 0) throw new Error("Every invoice item needs a quantity greater than zero.");
+    if (quantity >= 1e10 || rate >= 1e10) throw new ValidationError("Quantity or rate is too large.");
+    if (!description) throw new ValidationError("Every invoice item needs a description.");
+    if (quantity <= 0) throw new ValidationError("Every invoice item needs a quantity greater than zero.");
 
     return { description, quantity, rate, unit };
   });
@@ -92,17 +99,23 @@ async function logActivity(
 }
 
 export async function createInvoice(formData: FormData) {
+  return submitForm(() => createInvoiceImpl(formData));
+}
+
+async function createInvoiceImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.finance);
 
   const orderId = clean(formData.get("order_id"));
-  if (!orderId) throw new Error("Order is required.");
+  if (!orderId) throw new ValidationError("Order is required.");
 
   const orderRows = await sql`
     SELECT
       o.id,
       o.order_no,
       o.customer_id,
-      o.advance_received
+      o.advance_received,
+      (SELECT COALESCE(sum(amount),0) FROM customer_payments WHERE order_id=o.id AND invoice_id IS NULL) AS unallocated,
+      EXISTS (SELECT 1 FROM customer_payments WHERE order_id=o.id) AS has_receipts
     FROM orders o
     WHERE o.id = ${orderId}::uuid
       AND o.status <> 'cancelled'
@@ -110,85 +123,25 @@ export async function createInvoice(formData: FormData) {
   `;
 
   const order = orderRows[0] as any;
-  if (!order) throw new Error("Order not found.");
+  if (!order) throw new ValidationError("Order not found.");
 
   const items = parseItems(clean(formData.get("items_json")));
   const discountAmount = money(clean(formData.get("discount_amount")));
   const taxMode = clean(formData.get("tax_mode")) ?? "none";
 
-  const subtotal =
-    Math.round(
-      items.reduce(
-        (sum, item) => sum + item.quantity * item.rate,
-        0
-      ) * 100
-    ) / 100;
+  if (!["intra_18", "inter_18", "none"].includes(taxMode)) throw new ValidationError("Invalid GST mode.");
+  const { subtotal, safeDiscount, taxable: taxableAmount, cgst: cgstAmount,
+    sgst: sgstAmount, igst: igstAmount, total: totalAmount } =
+    documentTotals(items, discountAmount, taxMode);
+  if (discountAmount > subtotal) throw new ValidationError("Discount exceeds subtotal.");
+  if (subtotal >= 1e12 || totalAmount >= 1e12) throw new ValidationError("Document total is too large.");
 
-  const safeDiscount = Math.min(discountAmount, subtotal);
-  const taxableAmount = Math.round((subtotal - safeDiscount) * 100) / 100;
-
-  let cgstAmount = 0;
-  let sgstAmount = 0;
-  let igstAmount = 0;
-
-  if (taxMode === "intra_18") {
-    cgstAmount = Math.round(taxableAmount * 0.09 * 100) / 100;
-    sgstAmount = Math.round(taxableAmount * 0.09 * 100) / 100;
-  } else if (taxMode === "inter_18") {
-    igstAmount = Math.round(taxableAmount * 0.18 * 100) / 100;
-  } else if (taxMode !== "none") {
-    throw new Error("Invalid GST mode.");
-  }
-
-  const totalAmount =
-    Math.round(
-      (taxableAmount + cgstAmount + sgstAmount + igstAmount) * 100
-    ) / 100;
-
+  const credit = Number(order.has_receipts ? order.unallocated : order.advance_received);
+  if (credit > totalAmount) throw new ValidationError("Invoice total is below existing unallocated receipts or advance. Reconcile them before invoicing.");
+  const invoiceDate = clean(formData.get("invoice_date")) ?? new Date().toISOString().slice(0, 10);
+  const due = clean(formData.get("due_date"));
+  if (due && due < invoiceDate) throw new ValidationError("Due date cannot precede the invoice date.");
   const number = invoiceNo();
-
-  const rows = await sql`
-    INSERT INTO invoices (
-      invoice_no,
-      order_id,
-      customer_id,
-      invoice_date,
-      due_date,
-      status,
-      subtotal,
-      discount_amount,
-      taxable_amount,
-      cgst_amount,
-      sgst_amount,
-      igst_amount,
-      total_amount,
-      amount_paid,
-      payment_terms,
-      notes,
-      created_by
-    ) VALUES (
-      ${number},
-      ${orderId}::uuid,
-      ${order.customer_id}::uuid,
-      ${clean(formData.get("invoice_date")) ?? new Date().toISOString().slice(0, 10)},
-      ${clean(formData.get("due_date"))},
-      'draft',
-      ${subtotal},
-      ${safeDiscount},
-      ${taxableAmount},
-      ${cgstAmount},
-      ${sgstAmount},
-      ${igstAmount},
-      ${totalAmount},
-      0,
-      ${clean(formData.get("payment_terms"))},
-      ${clean(formData.get("notes"))},
-      ${currentUser.id}
-    )
-    RETURNING id
-  `;
-
-  const invoiceId = String(rows[0].id);
 
   const normalized = items.map((item, index) => ({
     sort_order: index,
@@ -196,111 +149,97 @@ export async function createInvoice(formData: FormData) {
     quantity: item.quantity,
     unit: item.unit,
     rate: item.rate,
-    amount: Math.round(item.quantity * item.rate * 100) / 100,
+    amount: lineAmount(item.quantity, item.rate),
   }));
 
-  await sql`
-    INSERT INTO invoice_items (
-      invoice_id,
-      sort_order,
-      description,
-      quantity,
-      unit,
-      rate,
-      amount
-    )
-    SELECT
-      ${invoiceId}::uuid,
-      x.sort_order,
-      x.description,
-      x.quantity,
-      x.unit,
-      x.rate,
-      x.amount
-    FROM jsonb_to_recordset(${JSON.stringify(normalized)}::jsonb)
-      AS x(
-        sort_order integer,
-        description text,
-        quantity numeric,
-        unit text,
-        rate numeric,
-        amount numeric
-      )
-  `;
-
-  const existingPayments = await sql`
-    SELECT COALESCE(sum(amount), 0) AS total
-    FROM customer_payments
-    WHERE order_id = ${orderId}::uuid
-  `;
-
-  const existingOrderPayments = Number(existingPayments[0]?.total || 0);
-  const recordedAdvance = Number(order.advance_received || 0);
-
-  if (recordedAdvance > 0 && existingOrderPayments === 0) {
-    const advancePaymentNo = paymentNo();
-
-    await sql`
-      INSERT INTO customer_payments (
-        payment_no,
-        customer_id,
+  const rows = await sql`
+    WITH created AS (
+      INSERT INTO invoices (
+        id,
+        invoice_no,
         order_id,
-        invoice_id,
-        payment_date,
-        amount,
-        payment_method,
+        customer_id,
+        invoice_date,
+        due_date,
+        status,
+        subtotal,
+        discount_amount,
+        taxable_amount,
+        cgst_amount,
+        sgst_amount,
+        igst_amount,
+        total_amount,
+        amount_paid,
+        payment_terms,
         notes,
-        received_by
+        created_by
       ) VALUES (
-        ${advancePaymentNo},
-        ${order.customer_id}::uuid,
+        ${formData.get("submission_id")}::uuid,
+        ${number},
         ${orderId}::uuid,
-        ${invoiceId}::uuid,
-        CURRENT_DATE,
-        ${Math.min(recordedAdvance, totalAmount)},
-        NULL,
-        'Advance carried forward from order confirmation',
+        ${order.customer_id}::uuid,
+        ${invoiceDate},
+        ${due},
+        ${credit === 0 ? "draft" : credit === totalAmount ? "paid" : "partially_paid"},
+        ${subtotal},
+        ${safeDiscount},
+        ${taxableAmount},
+        ${cgstAmount},
+        ${sgstAmount},
+        ${igstAmount},
+        ${totalAmount},
+        ${credit},
+        ${clean(formData.get("payment_terms"))},
+        ${clean(formData.get("notes"))},
         ${currentUser.id}
       )
-    `;
-  } else if (existingOrderPayments > 0) {
-    await sql`
-      UPDATE customer_payments
-      SET invoice_id = ${invoiceId}::uuid
-      WHERE order_id = ${orderId}::uuid
-        AND invoice_id IS NULL
-    `;
-  }
-
-  const paymentRows = await sql`
-    SELECT COALESCE(sum(amount), 0) AS paid
-    FROM customer_payments
-    WHERE invoice_id = ${invoiceId}::uuid
+      RETURNING id
+    ), lines AS (
+      INSERT INTO invoice_items (
+        invoice_id,
+        sort_order,
+        description,
+        quantity,
+        unit,
+        rate,
+        amount
+      )
+      SELECT
+        created.id,
+        x.sort_order,
+        x.description,
+        x.quantity,
+        x.unit,
+        x.rate,
+        x.amount
+      FROM created CROSS JOIN jsonb_to_recordset(${JSON.stringify(normalized)}::jsonb)
+        AS x(
+          sort_order integer,
+          description text,
+          quantity numeric,
+          unit text,
+          rate numeric,
+          amount numeric
+        )
+      RETURNING id
+    ), applied AS (
+      UPDATE customer_payments p SET invoice_id = created.id FROM created
+      WHERE p.order_id = ${orderId}::uuid AND p.invoice_id IS NULL
+    ), advance AS (
+      INSERT INTO customer_payments (payment_no, customer_id, order_id, invoice_id, payment_date, amount, notes, received_by)
+      SELECT ${paymentNo()}, ${order.customer_id}::uuid, ${orderId}::uuid, created.id, CURRENT_DATE,
+        ${credit}, 'Advance carried forward from order confirmation', ${currentUser.id}::uuid
+      FROM created WHERE ${!order.has_receipts && credit > 0}::boolean
+    ), logged AS (
+      INSERT INTO activity_logs (actor_user_id, entity_type, entity_id, action, description, metadata)
+      SELECT ${currentUser.id}::uuid, 'invoice', created.id, 'invoice_created',
+        ${"Invoice " + number + " created for order " + order.order_no},
+        ${JSON.stringify({order_id:orderId, total_amount:totalAmount})}::jsonb
+      FROM created
+    )
+    SELECT id FROM created WHERE EXISTS (SELECT 1 FROM lines)
   `;
-
-  const paid = Math.min(totalAmount, Number(paymentRows[0]?.paid || 0));
-
-  await sql`
-    UPDATE invoices
-    SET
-      amount_paid = ${paid},
-      status = CASE
-        WHEN ${paid} >= total_amount AND total_amount > 0 THEN 'paid'
-        WHEN ${paid} > 0 THEN 'partially_paid'
-        ELSE 'draft'
-      END,
-      updated_at = now()
-    WHERE id = ${invoiceId}::uuid
-  `;
-
-  await logActivity(
-    currentUser.id,
-    "invoice",
-    invoiceId,
-    "invoice_created",
-    `Invoice ${number} created for order ${order.order_no}.`,
-    { order_id: orderId, total_amount: totalAmount }
-  );
+  const invoiceId = String(rows[0].id);
 
   revalidatePath("/admin");
   revalidatePath("/admin/finance");
@@ -310,6 +249,10 @@ export async function createInvoice(formData: FormData) {
 }
 
 export async function updateInvoiceStatus(formData: FormData) {
+  return submitForm(() => updateInvoiceStatusImpl(formData));
+}
+
+async function updateInvoiceStatusImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.finance);
 
   const invoiceId = clean(formData.get("invoice_id"));
@@ -317,7 +260,7 @@ export async function updateInvoiceStatus(formData: FormData) {
 
   const allowed = ["draft", "issued", "cancelled"];
   if (!invoiceId || !status || !allowed.includes(status)) {
-    throw new Error("Invalid invoice status.");
+    throw new ValidationError("Invalid invoice status.");
   }
 
   const rows = await sql`
@@ -328,16 +271,18 @@ export async function updateInvoiceStatus(formData: FormData) {
   `;
 
   const invoice = rows[0] as any;
-  if (!invoice) throw new Error("Invoice not found.");
-  if (invoice.status === "paid" && status !== "cancelled") {
-    throw new Error("A paid invoice cannot be moved back to draft or issued.");
+  if (!invoice) throw new ValidationError("Invoice not found.");
+  if (Number(invoice.amount_paid) > 0) {
+    throw new ValidationError("Reconcile recorded payments before changing invoice status.");
   }
 
-  await sql`
+  const changed = await sql`
     UPDATE invoices
     SET status = ${status}, updated_at = now()
-    WHERE id = ${invoiceId}::uuid
+    WHERE id = ${invoiceId}::uuid AND amount_paid = 0
+    RETURNING id
   `;
+  if (!changed.length) throw new ValidationError("Invoice changed. Reload before continuing.");
 
   if (status === "issued") {
     await sql`
@@ -345,6 +290,11 @@ export async function updateInvoiceStatus(formData: FormData) {
       SET status = 'invoiced', updated_at = now()
       WHERE id = ${invoice.order_id}::uuid
         AND status NOT IN ('closed', 'cancelled')
+        AND EXISTS (SELECT 1 FROM order_locations WHERE order_id=orders.id AND status <> 'cancelled')
+        AND NOT EXISTS (SELECT 1 FROM order_locations WHERE order_id=orders.id
+          AND status <> 'cancelled' AND (status <> 'completed' OR verified_at IS NULL))
+        AND COALESCE(contract_area_sqft,0) <= (SELECT COALESCE(sum(area_sqft),0)
+          FROM order_locations WHERE order_id=orders.id AND status <> 'cancelled')
     `;
   }
 
@@ -364,6 +314,10 @@ export async function updateInvoiceStatus(formData: FormData) {
 }
 
 export async function recordCustomerPayment(formData: FormData) {
+  return submitForm(() => recordCustomerPaymentImpl(formData));
+}
+
+async function recordCustomerPaymentImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.finance);
 
   const invoiceId = clean(formData.get("invoice_id"));
@@ -380,10 +334,10 @@ export async function recordCustomerPayment(formData: FormData) {
   ];
 
   if (!invoiceId || amount <= 0) {
-    throw new Error("Invoice and payment amount are required.");
+    throw new ValidationError("Invoice and payment amount are required.");
   }
   if (method && !allowedMethods.includes(method)) {
-    throw new Error("Invalid payment method.");
+    throw new ValidationError("Invalid payment method.");
   }
 
   const number = paymentNo();
@@ -422,6 +376,7 @@ export async function recordCustomerPayment(formData: FormData) {
     ),
     inserted_payment AS (
       INSERT INTO customer_payments (
+        id,
         payment_no,
         customer_id,
         order_id,
@@ -434,6 +389,7 @@ export async function recordCustomerPayment(formData: FormData) {
         received_by
       )
       SELECT
+        ${formData.get("submission_id")}::uuid,
         ${number},
         customer_id,
         order_id,
@@ -496,9 +452,9 @@ export async function recordCustomerPayment(formData: FormData) {
     `;
 
     const current = rows[0] as any;
-    if (!current) throw new Error("Invoice not found.");
+    if (!current) throw new ValidationError("Invoice not found.");
     if (current.status === "cancelled") {
-      throw new Error("Payments cannot be recorded against a cancelled invoice.");
+      throw new ValidationError("Payments cannot be recorded against a cancelled invoice.");
     }
 
     const remaining = Math.max(
@@ -506,7 +462,7 @@ export async function recordCustomerPayment(formData: FormData) {
       Number(current.total_amount) - Number(current.amount_paid)
     );
 
-    throw new Error(
+    throw new ValidationError(
       `Payment exceeds invoice outstanding of ₹${remaining.toFixed(2)}.`
     );
   }
@@ -519,6 +475,10 @@ export async function recordCustomerPayment(formData: FormData) {
 }
 
 export async function createExpense(formData: FormData) {
+  return submitForm(() => createExpenseImpl(formData));
+}
+
+async function createExpenseImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.finance);
 
   const category = clean(formData.get("category"));
@@ -553,19 +513,20 @@ export async function createExpense(formData: FormData) {
   ];
 
   if (!category || !allowedCategories.includes(category)) {
-    throw new Error("Valid expense category is required.");
+    throw new ValidationError("Valid expense category is required.");
   }
   if (!description || amount <= 0) {
-    throw new Error("Expense description and amount are required.");
+    throw new ValidationError("Expense description and amount are required.");
   }
   if (method && !allowedMethods.includes(method)) {
-    throw new Error("Invalid payment method.");
+    throw new ValidationError("Invalid payment method.");
   }
 
   const number = expenseNo();
 
   const rows = await sql`
     INSERT INTO expenses (
+      id,
       expense_no,
       expense_date,
       order_id,
@@ -577,6 +538,7 @@ export async function createExpense(formData: FormData) {
       bill_url,
       entered_by
     ) VALUES (
+      ${formData.get("submission_id")}::uuid,
       ${number},
       ${clean(formData.get("expense_date")) ?? new Date().toISOString().slice(0, 10)},
       ${clean(formData.get("order_id"))},

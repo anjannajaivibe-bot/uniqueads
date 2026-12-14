@@ -1,5 +1,7 @@
 "use server";
 
+import { submitForm, ValidationError } from "@/lib/submit-form";
+
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -51,6 +53,10 @@ async function logWorkerActivity(
 }
 
 export async function createWorker(formData: FormData) {
+  return submitForm(() => createWorkerImpl(formData));
+}
+
+async function createWorkerImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
 
   const name = clean(formData.get("name"));
@@ -73,9 +79,9 @@ export async function createWorker(formData: FormData) {
     "milestone",
   ];
 
-  if (!name) throw new Error("Worker name is required.");
-  if (!allowedSkills.includes(skill)) throw new Error("Invalid worker skill.");
-  if (!allowedPaymentModes.includes(paymentMode)) throw new Error("Invalid payment mode.");
+  if (!name) throw new ValidationError("Worker name is required.");
+  if (!allowedSkills.includes(skill)) throw new ValidationError("Invalid worker skill.");
+  if (!allowedPaymentModes.includes(paymentMode)) throw new ValidationError("Invalid payment mode.");
 
   const code = workerCode();
 
@@ -130,6 +136,10 @@ export async function createWorker(formData: FormData) {
 }
 
 export async function updateWorker(formData: FormData) {
+  return submitForm(() => updateWorkerImpl(formData));
+}
+
+async function updateWorkerImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
 
   const workerId = clean(formData.get("worker_id"));
@@ -154,10 +164,10 @@ export async function updateWorker(formData: FormData) {
   ];
 
   if (!workerId || !name || !skill || !paymentMode) {
-    throw new Error("Worker ID, name, skill and payment mode are required.");
+    throw new ValidationError("Worker ID, name, skill and payment mode are required.");
   }
-  if (!allowedSkills.includes(skill)) throw new Error("Invalid worker skill.");
-  if (!allowedPaymentModes.includes(paymentMode)) throw new Error("Invalid payment mode.");
+  if (!allowedSkills.includes(skill)) throw new ValidationError("Invalid worker skill.");
+  if (!allowedPaymentModes.includes(paymentMode)) throw new ValidationError("Invalid payment mode.");
 
   await sql`
     UPDATE workers
@@ -191,12 +201,16 @@ export async function updateWorker(formData: FormData) {
 }
 
 export async function toggleWorkerActive(formData: FormData) {
+  return submitForm(() => toggleWorkerActiveImpl(formData));
+}
+
+async function toggleWorkerActiveImpl(formData: FormData) {
   const currentUser = await requireRoles(ACCESS.operations);
 
   const workerId = clean(formData.get("worker_id"));
   const nextActive = clean(formData.get("next_active")) === "true";
 
-  if (!workerId) throw new Error("Worker ID is required.");
+  if (!workerId) throw new ValidationError("Worker ID is required.");
 
   const rows = await sql`
     UPDATE workers

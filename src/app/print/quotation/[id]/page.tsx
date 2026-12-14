@@ -1,3 +1,4 @@
+import { validRecordId } from "@/lib/format";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
 import { ACCESS, requireRoles } from "@/lib/auth/permissions";
@@ -33,8 +34,9 @@ export default async function QuotationPrintPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireRoles(ACCESS.sales);
+  await requireRoles(ACCESS.operations);
   const { id } = await params;
+  if (!validRecordId(id)) notFound();
 
   const [quotation, items, settings] = await Promise.all([
     getQuotationById(id),

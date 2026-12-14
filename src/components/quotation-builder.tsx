@@ -1,4 +1,8 @@
 "use client";
+import { ActionForm } from "@/components/action-form";
+
+import { documentTotals, lineAmount } from "@/lib/pricing";
+
 
 import { useMemo, useState } from "react";
 import { createQuotation } from "@/app/admin/quotations/actions";
@@ -55,25 +59,8 @@ export function QuotationBuilder({
   const [taxMode, setTaxMode] = useState("none");
 
 
-  const totals = useMemo(() => {
-    const subtotal = items.reduce(
-      (sum, item) =>
-        sum +
-        Math.max(0, Number(item.quantity) || 0) *
-          Math.max(0, Number(item.rate) || 0),
-      0
-    );
-
-    const safeDiscount = Math.min(Math.max(0, Number(discount) || 0), subtotal);
-    const taxable = subtotal - safeDiscount;
-
-    const cgst = taxMode === "intra_18" ? taxable * 0.09 : 0;
-    const sgst = taxMode === "intra_18" ? taxable * 0.09 : 0;
-    const igst = taxMode === "inter_18" ? taxable * 0.18 : 0;
-    const total = taxable + cgst + sgst + igst;
-
-    return { subtotal, safeDiscount, taxable, cgst, sgst, igst, total };
-  }, [items, discount, taxMode]);
+  const totals = useMemo(() => documentTotals(items, Number(discount), taxMode),
+    [items, discount, taxMode]);
 
   function updateItem(id: string, patch: Partial<Item>) {
     setItems((current) =>
@@ -101,7 +88,7 @@ export function QuotationBuilder({
   }
 
   return (
-    <form action={createQuotation} className="quotation-builder">
+    <ActionForm action={createQuotation} className="quotation-builder">
       <input type="hidden" name="items_json" value={JSON.stringify(items)} />
 
       <section className="form-card">
@@ -183,8 +170,7 @@ export function QuotationBuilder({
 
           {items.map((item, index) => {
             const amount =
-              Math.max(0, Number(item.quantity) || 0) *
-              Math.max(0, Number(item.rate) || 0);
+              lineAmount(item.quantity, item.rate);
 
             return (
               <div className="quote-item-row" key={item.id}>
@@ -317,7 +303,7 @@ export function QuotationBuilder({
           </button>
         </div>
       </section>
-    </form>
+    </ActionForm>
   );
 }
 
