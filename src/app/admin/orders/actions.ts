@@ -489,7 +489,7 @@ export async function createWorkOrder(formData: FormData) {
       INSERT INTO activity_logs(actor_user_id,action,entity_type,entity_id,description,metadata)
       SELECT ${actor.id}::uuid, 'order_created','order',co.id,
         ${'Company work received: ' + (companyWorkOrderNo || companyInvoiceNo)},
-        jsonb_build_object('entity',${entityCode},'sqft',${area},'rate',${rate},'value',${amount})
+        jsonb_build_object('entity',${entityCode}::text,'sqft',${area}::numeric,'rate',${rate}::numeric,'value',${amount}::numeric)
       FROM created_order co RETURNING id
     )
     SELECT co.id FROM created_order co WHERE EXISTS (SELECT 1 FROM logged)
