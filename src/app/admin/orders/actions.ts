@@ -536,6 +536,7 @@ async function createWorkOrderImpl(formData: FormData) {
         ${entityCode}, ${companyWorkOrderNo}, ${companyInvoiceNo}, ${area}, ${rate}
       FROM customers c
       WHERE c.id = ${customerId}::uuid AND c.is_active = true
+      ON CONFLICT (id) DO NOTHING
       RETURNING id
     ),
     logged AS (
@@ -548,7 +549,39 @@ async function createWorkOrderImpl(formData: FormData) {
     SELECT co.id FROM created_order co WHERE EXISTS (SELECT 1 FROM logged)
   `;
 
-  if (!rows.length) throw new ValidationError("Company not found or inactive.");
+  if (!rows.length) {
+    // Resolve a concurrent submission using a fresh database statement.
+    const replay = await sql`
+      SELECT o.id FROM orders o
+      JOIN activity_logs a ON a.entity_id = o.id
+        AND a.actor_user_id = o.created_by
+        AND a.entity_type = 'order'
+        AND a.action = 'order_created'
+      WHERE o.id = ${requestId}::uuid
+        AND o.created_by = ${actor.id}::uuid
+        AND o.customer_id = ${customerId}::uuid
+        AND o.entity_code = ${entityCode}
+        AND o.campaign_name = ${campaignName}
+        AND o.client_work_order_no IS NOT DISTINCT FROM ${companyWorkOrderNo}::text
+        AND o.client_invoice_no IS NOT DISTINCT FROM ${companyInvoiceNo}::text
+        AND o.contract_area_sqft = ${area}::numeric
+        AND o.client_rate_per_sqft = ${rate}::numeric
+        AND o.total_order_amount = ${amount}::numeric
+        AND o.start_date IS NOT DISTINCT FROM ${startDate}::date
+        AND o.due_date IS NOT DISTINCT FROM ${dueDate}::date
+        AND o.advertising_type IS NOT DISTINCT FROM ${clean(formData.get("advertising_type"))}::text
+        AND o.work_instructions IS NOT DISTINCT FROM ${clean(formData.get("work_instructions"))}::text
+      LIMIT 1
+    `;
+
+    if (replay.length) {
+      redirect(`/admin/orders/${replay[0].id}`);
+    }
+
+    throw new ValidationError(
+      "Check the active company or reload the form to start a new order."
+    );
+  }
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   revalidatePath("/admin/finance");

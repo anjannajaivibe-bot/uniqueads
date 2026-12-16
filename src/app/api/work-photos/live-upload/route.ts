@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
 import {
+  DeleteObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -326,7 +327,22 @@ export async function POST(request: NextRequest) {
   `;
 
   if (!inserted.length) {
-    return NextResponse.json({error:"Work location changed during upload; please refresh."},{status:409});
+    // No photo record was created. Remove only this request's object.
+    try {
+      await storageClient().send(
+        new DeleteObjectCommand({
+          Bucket: bucket,
+          Key: objectKey,
+        })
+      );
+    } catch {
+      console.error("Work photo orphan cleanup failed", { objectKey });
+    }
+
+    return NextResponse.json(
+      { error: "Work location changed during upload; please refresh." },
+      { status: 409 }
+    );
   }
 
   return NextResponse.json({
